@@ -436,17 +436,20 @@ addEventListener('keydown',e=>{
     else leave()
   }
 })
-export function observatory({completed,perfect,campaign:archive},onExit){
+export function observatory({wins,legacyScenes,perfect,campaign:archive},onExit){
   exit=onExit
   campaign=archive
-  order=[0,1,7,8,2,3,4,5]
+  const milestones=[2,3,4,5]
+  const unlocked=legacyScenes?4:Math.min(4,Math.floor(wins/10))
+  order=[0,1,7,8,...milestones.slice(0,unlocked)]
   if(perfect)order.push(6)
   if(campaign)order.push(9)
-  limit=completed?order.length:4
+  limit=order.length
   root.hidden=false
-  $('scene').replaceChildren(...order.map((id,i)=>{
+  $('scene').replaceChildren(...[...order,...milestones.slice(unlocked)].map((id,i)=>{
     const name=scenes[id][0]
-    const option=new Option(name+(i>=limit?' · после всех 10 уровней':''),i)
+    const progress=i>=limit?' · пройдено '+wins+' из '+(milestones.indexOf(id)+1)*10+' уровней':''
+    const option=new Option(name+progress,i)
     option.disabled=i>=limit
     return option
   }))

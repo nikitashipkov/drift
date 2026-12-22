@@ -23,6 +23,13 @@ try{
     if([0,1,2,3].includes(saved?.[i]))best[i]=saved[i]
   })
 }catch{}
+// Snapshot the old entitlement once, before this version records any wins.
+let legacyScenes=best.slice(0,10).every(n=>n!==null)
+try{
+  const saved=localStorage.getItem('driftLegacyScenes')
+  if(saved===null)localStorage.setItem('driftLegacyScenes',String(legacyScenes))
+  else legacyScenes=saved==='true'
+}catch{}
 let records=levels.map(()=>null)
 try{
   const saved=JSON.parse(localStorage.driftFlights)
@@ -317,7 +324,7 @@ function explore(){
   source.close()
   $('main').inert=true
   const origins=best.slice(0,10)
-  observatory({completed:origins.every(n=>n!==null),perfect:origins.every(n=>n===3),
+  observatory({wins:best.filter(n=>n!==null).length,legacyScenes,perfect:origins.every(n=>n===3),
     campaign:best.every(n=>n!==null)?{best,records}:null},()=>{
     $('main').inert=false
     last=0
