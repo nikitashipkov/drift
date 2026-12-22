@@ -29,6 +29,8 @@ try{
   if(Array.isArray(saved))records=records.map((_,i)=>saved[i]??null)
 }catch{}
 let first=0,offset=0,page=0,effects=[]
+const delay=$('#delay')
+let timingId=null
 const chapterBest=()=>best.slice(first,first+10)
 const complete=()=>chapterBest().every(n=>n!==null)
 const score=()=>chapterBest().reduce((a,b)=>a+b,0)
@@ -99,6 +101,7 @@ function stopIntro(){
   if(intro){intro=false;hint.textContent=''}
 }
 function reset(){
+  timingId=null
   dialog.close()
   drag=null
   phase='aim'
@@ -123,7 +126,7 @@ function openLevel(i){
   if(level.gate)tips.push('Вход → выход без потери скорости')
   if(level.planets.some(p=>p[3]<0))tips.push('Розовый мир отталкивает')
   if(level.pulse)tips.push('Волна толкает частицу')
-  if(level.timed)tips.push('Сдвигай время старта')
+  if(level.timed)tips.push(matchMedia('(pointer:coarse)').matches?'Старт — вторым пальцем':'Старт — колёсиком при натяжении')
   if(!tips.length&&first===30)tips.push('Обогни горизонт чёрной дыры')
   $('#lesson').textContent=tips.join(' · ')
   $('#level').textContent=number(i)+'   /   '+level.name
@@ -133,17 +136,41 @@ function openLevel(i){
   resize()
   reset()
 }
-$('#delay').oninput=e=>{
-  if(!aiming()||drag)return
+function setDelay(value){
+  if(!aiming()||!level.timed)return
   stopIntro()
-  offset=Number(e.target.value)
+  delay.value=value
+  if(offset===delay.valueAsNumber)return
+  offset=delay.valueAsNumber
   $('#seconds').textContent=String(offset/120).replace('.',',')+' с'
   setAim(angle,power)
+}
+delay.oninput=()=>setDelay(delay.valueAsNumber)
+// Native range controls can ignore a non-primary touch. Capture it independently.
+function slide(e){
+  if(e.pointerId!==timingId)return
+  const {left,width}=delay.getBoundingClientRect()
+  const thumb=16
+  setDelay((e.clientX-left-thumb/2)/(width-thumb)*Number(delay.max))
+}
+delay.onpointerdown=e=>{
+  if(e.pointerType!=='touch')return
+  e.preventDefault()
+  if(timingId!==null||!aiming())return
+  timingId=e.pointerId
+  delay.setPointerCapture(timingId)
+  slide(e)
+}
+delay.addEventListener('touchstart',e=>e.preventDefault(),{passive:false})
+delay.onpointermove=slide
+delay.onpointerup=delay.onpointercancel=delay.onlostpointercapture=e=>{
+  if(e.pointerId===timingId)timingId=null
 }
 function fire(){
   stopIntro()
   if(!aiming()||drag||power<4)return
   feedback('launch',power)
+  timingId=null
   phase='flight'
   clearTimeout(refine)
   $('#fan').hidden=true
@@ -278,7 +305,7 @@ function mapPage(i){
 $('#previousChapter').onclick=()=>mapPage(page-1)
 $('#nextChapter').onclick=()=>mapPage(page+1)
 function showMenu(){
-  if(drag||dialog.open||settings.open||phase==='finale')return
+  if(drag||timingId!==null||dialog.open||settings.open||phase==='finale')return
   stopIntro()
   silence()
   mapPage(first/10)
@@ -352,8 +379,13 @@ onkeydown=e=>{
   key(e.code)
 }
 const main=$('main')
+main.addEventListener('wheel',e=>{
+  if(!drag||!level.timed||!e.deltaY||e.ctrlKey||e.metaKey)return
+  e.preventDefault()
+  setDelay(offset-Math.sign(e.deltaY)*Number(delay.step))
+},{passive:false})
 main.onpointerdown=e=>{
-  if(!e.isPrimary||e.button!==0||drag)return
+  if((!e.isPrimary&&timingId===null)||e.button!==0||drag)return
   stopIntro()
   if(!aiming()||e.target.closest('button,label'))return
   feedback('pull')
@@ -385,9 +417,10 @@ function cancel(){
   setAim(a,p)
 }
 main.onpointercancel=main.onlostpointercapture=e=>{if(e.pointerId===drag?.id)cancel()}
-onblur=cancel
-onresize=()=>{cancel();resize()}
-document.onvisibilitychange=()=>{cancel();last=0;acc=0}
+function cancelInputs(){timingId=null;cancel()}
+onblur=cancelInputs
+onresize=()=>{cancelInputs();resize()}
+document.onvisibilitychange=()=>{cancelInputs();last=0;acc=0}
 
 function line(points,start,end,width,color){
   c.beginPath()
