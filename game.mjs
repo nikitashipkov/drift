@@ -1,3 +1,4 @@
+import {feedback,soundtrack,silence} from './feedback.mjs'
 import {createFinale} from './finale.mjs'
 import {launch,advance,dt} from './physics.mjs'
 import {levels} from './levels.mjs'
@@ -112,6 +113,7 @@ function openLevel(i){
 function fire(){
   stopIntro()
   if(!aiming()||drag||power<4)return
+  feedback('launch',power)
   phase='flight'
   clearTimeout(refine)
   $('#fan').hidden=true
@@ -161,6 +163,7 @@ $('#replay').onclick=playFinale
 $('#watch').onclick=playFinale
 $('#watch').hidden=!complete()
 function finish(){
+  if(phase==='finale')silence()
   $('main').inert=false
   $('main').style.opacity=''
   cinema.hidden=true
@@ -171,12 +174,16 @@ function finish(){
 function tick(t){
   const before=shot.mask,result=advance(shot,level)
   trail.push([shot.x,shot.y])
-  if(before!==shot.mask)stars(shot.mask)
+  if(before!==shot.mask){
+    stars(shot.mask)
+    feedback('star',shot.mask.toString(2).split('1').length-1)
+  }
   if(result==='flight')return
+  feedback(result)
   phase=result
   if(result==='win'){
     const count=shot.mask.toString(2).split('1').length-1
-    const wasPerfect=score()===maximum
+    const wasComplete=complete(),wasPerfect=score()===maximum
     if(count>=(best[index]??0)){
       best[index]=count
       records[index]=[angle,power]
@@ -186,13 +193,14 @@ function tick(t){
       }catch{}
     }
     $('#watch').hidden=!complete()
-    if(complete()&&(index===levels.length-1||(!wasPerfect&&score()===maximum))){
+    if(complete()&&(!wasComplete||index===levels.length-1||(!wasPerfect&&score()===maximum))){
       playFinale()
       return
     }
     const buttons=[['Повтор',reset]]
     if(complete())buttons.push(['Итог',finish])
     if(index<levels.length-1)buttons.push(['Дальше',()=>openLevel(index+1)])
+    else if(!complete())buttons.push(['Продолжить',()=>openLevel(best.indexOf(null))])
     panel(level.name+' пройден',count+' / 3 ★   ·   Рекорд '+best[index],buttons)
   }else{
     missTime=t
@@ -211,6 +219,29 @@ function key(k){
   const da=(k==='ArrowRight')-(k==='ArrowLeft'),dp=(k==='ArrowUp')-(k==='ArrowDown')
   setAim(angle+da*degree*.1,power+dp*.5)
 }
+const settings=$('#settings')
+function showMenu(){
+  if(drag||dialog.open||settings.open||phase==='finale')return
+  stopIntro()
+  silence()
+  $('#choices').replaceChildren(...levels.map((l,i)=>{
+    const b=document.createElement('button')
+    b.textContent=number(i)+'  '+l.name
+    if(i===index)b.setAttribute('aria-current','true')
+    const mark=document.createElement('span')
+    mark.textContent=best[i]===null?'—':best[i]+' ★'
+    b.append(mark)
+    b.onclick=()=>{
+      settings.close()
+      openLevel(i)
+    }
+    return b
+  }))
+  settings.showModal()
+}
+$('#menu').onclick=showMenu
+$('#close').onclick=()=>settings.close()
+settings.onclose=()=>{last=0;$('#menu').blur()}
 const full=$('#fullscreen')
 function syncScreen(){
   const active=!!(document.fullscreenElement||document.webkitFullscreenElement)
@@ -241,6 +272,13 @@ document.addEventListener('webkitfullscreenchange',syncScreen)
 syncScreen()
 dialog.oncancel=e=>e.preventDefault()
 onkeydown=e=>{
+  if(settings.open)return
+  if(e.code==='Escape'&&!dialog.open&&phase!=='finale'&&!document.fullscreenElement){
+    if(drag)cancel()
+    else showMenu()
+    e.preventDefault()
+    return
+  }
   if(phase==='finale'){
     if(['Escape','Space'].includes(e.code)){
       e.preventDefault()
@@ -260,14 +298,18 @@ main.onpointerdown=e=>{
   if(!e.isPrimary||e.button!==0||drag)return
   stopIntro()
   if(!aiming()||e.target.closest('button'))return
+  feedback('pull')
   main.setPointerCapture(e.pointerId)
-  drag={id:e.pointerId,x:e.clientX,y:e.clientY,a:angle,p:power}
+  drag={step:0,id:e.pointerId,x:e.clientX,y:e.clientY,a:angle,p:power}
 }
 function move(e){
   if(e.pointerId!==drag?.id)return
   const scale=1600/$('section').getBoundingClientRect().width
   const dx=(drag.x-e.clientX)*scale,dy=(drag.y-e.clientY)*scale
   const len=Math.hypot(dx,dy)
+  const step=Math.min(4,Math.floor(len/75))
+  if(step>drag.step)feedback('tension',step)
+  drag.step=step
   setAim(Math.atan2(dy,dx),len/3)
   return len
 }
@@ -326,10 +368,11 @@ function handle(t){
 }
 function frame(t){
   requestAnimationFrame(frame)
-  if(document.hidden)return
+  if(document.hidden||settings.open)return
   const elapsed=last?Math.max(0,t-last):0
   last=t
   if(phase==='finale'){
+    soundtrack(filmTime,filmTime+elapsed/1000,score()===maximum)
     filmTime+=elapsed/1000
     drawFinale(filmTime)
     $('main').style.opacity=Math.max(0,1-filmTime/1.5)

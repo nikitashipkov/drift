@@ -65,7 +65,7 @@ const assert=require('node:assert/strict')
    await key('r')
    await aim(-30,60,true,false)
  }
- assert.equal(await p.locator('main button:visible:not(#fullscreen)').count(),0)
+ assert.equal(await p.locator('main button:visible:not(#fullscreen):not(#menu)').count(),0)
  const saved=await state()
  await key('ArrowUp')
  await key('ArrowLeft')
@@ -138,7 +138,7 @@ const assert=require('node:assert/strict')
    }
  }
  await p.waitForFunction(()=>inspectDrift().phase==='end',null,{timeout:20000})
- assert.equal(await p.locator('dialog h2').textContent(),'Сверхновая')
+ assert.equal(await p.locator('dialog[open] h2').textContent(),'Сверхновая')
  await p.locator('#replay').click()
  await wait('finale')
  await key('Escape')

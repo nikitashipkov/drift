@@ -7,6 +7,9 @@
 <main>
 <header><div>DRIFT<small id="level"></small></div>
 <div class="tools"><div id="score"></div>
+<button id="menu" aria-label="Меню" aria-haspopup="dialog">
+<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M3 8H21 M3 16H15"/></svg>
+</button>
 <button id="fullscreen" hidden aria-label="На весь экран">
 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
 <path d="M3 9V3H9 M15 3H21V9 M21 15V21H15 M9 21H3V15"/>
@@ -24,5 +27,10 @@
 <div id="credits"><div id="brand">DRIFT</div><strong></strong></div>
 </div>
 <dialog><h2></h2><p></p><div id="actions"></div><button id="replay" hidden>Посмотреть финал</button></dialog>
+<dialog id="settings" aria-labelledby="menuTitle">
+<div class="menuBar"><h2 id="menuTitle">Уровни</h2><button id="close" aria-label="Закрыть меню">×</button></div>
+<div id="choices"></div>
+<div id="options"><button id="sound">Звук</button><button id="haptic">Вибрация</button></div>
+</dialog>
 <script type="module" src="./game.mjs"></script>
 </body></html>
