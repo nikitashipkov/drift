@@ -232,6 +232,7 @@ function finish(){
   const buttons=levels.slice(first,first+10).map((l,i)=>[number(first+i)+'  '+l.name+' · '+best[first+i]+' ★',()=>openLevel(first+i)])
   if(first+10<levels.length)buttons.push(['Следующая глава',()=>openLevel(first+10)])
   const campaignScore=best.reduce((sum,n)=>sum+(n??0),0)
+  $('#reward').textContent=best.every(n=>n!==null)?'Обсерватория · Genesis ✦':'Обсерватория'
   panel(score()===maximum?'Сверхновая':'Первый свет',chapters[first/10][0]+' · '+score()+' / '+maximum+' ★ · Всего '+campaignScore+' / '+levels.length*3+' ★',buttons)
 }
 function flash([x,y],color,t,radius=80,duration=540){
@@ -316,7 +317,8 @@ function explore(){
   source.close()
   $('main').inert=true
   const origins=best.slice(0,10)
-  observatory({completed:origins.every(n=>n!==null),perfect:origins.every(n=>n===3)},()=>{
+  observatory({completed:origins.every(n=>n!==null),perfect:origins.every(n=>n===3),
+    campaign:best.every(n=>n!==null)?{best,records}:null},()=>{
     $('main').inert=false
     last=0
     source.showModal()

@@ -101,6 +101,18 @@ export function scoreFlight(chapter,mask,near){
 }
 export function feedback(event,n){
   switch(event){
+    case 'encore':
+      pulse([12,90,18])
+      ;[146.83,220,329.63,440,493.88,659.26,880,987.77,1318.51].forEach((hz,i)=>{
+        tone(hz,.09,5,i*.32,hz*1.002,.36)
+        bell(hz,2.7+i*.26,.062)
+      })
+      break
+    case 'genesis':
+      pulse([18,60,30])
+      tone(126,.29,2.7,0,38,.09)
+      ;[146.83,220,329.63,440,587.33,880].forEach((hz,i)=>tone(hz,.09,4,i*.13,hz*1.003,.25))
+      break
     case 'warp':
       pulse([8,45,9])
       tone(180,.16,.34,0,920)
@@ -158,7 +170,7 @@ export function soundtrack(from,to,gold){
 }
 
 export function ambience(scene,beat){
-  const root=[110,130.81,82.41,98,146.83,123.47,164.81,196,98][scene]
+  const root=[110,130.81,82.41,98,146.83,123.47,164.81,196,98,146.83][scene]
   tone(root,.085,8,0,root*1.003,1.7)
   tone(root*1.5,.052,7.8,0,root*1.497,2.1)
   bell(root*[3,4,5,6,4,3][beat%6],1.2,.044)

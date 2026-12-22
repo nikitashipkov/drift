@@ -10,9 +10,10 @@ function smooth(x){
 }
 
 // Rebuild only verified personal flights. Older saves contain scores alone.
-function memory(level,record,count){
+export function memory(level,record,count){
   if(!Array.isArray(record))return null
   const [angle,power,offset=0]=record
+  if(!Number.isInteger(offset)||offset<0||offset>480)return null
   if(!Number.isFinite(angle)||!Number.isFinite(power)||power<4||power>100)return null
   const s=launch(angle,power*5,offset),points=[[s.x,s.y]]
   let result

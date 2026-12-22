@@ -93,6 +93,29 @@ const assert=require('node:assert/strict')
  await click('leave')
  await p.waitForSelector('#settings[open]')
  assert.deepEqual(await p.evaluate(()=>JSON.parse(localStorage.drift)),Array(10).fill(3))
+ const {shots}=await import('./shots.mjs')
+ for(const n of [49,50,150]){
+   await p.evaluate(({n,shots})=>{
+     localStorage.drift=JSON.stringify(n===150?Array(50).fill(3):Array(n).fill(0))
+     localStorage.driftFlights=JSON.stringify(n===150?shots.map(([a,p,,o])=>[a*Math.PI/180,p,o||0]):[])
+   },{n,shots})
+   await p.reload()
+   await click('menu');await click('explore')
+   const names=await p.locator('#scene option').allTextContents()
+   assert.equal(names.includes('Genesis'),n>=50)
+   assert.equal(names.includes('Supernova'),n===150)
+   if(n>=50){
+     assert.equal(await p.locator('#scene option:checked').innerText(),'Genesis')
+     await p.waitForTimeout(500)
+     await p.touchscreen.tap(195,422)
+     await click('pace');await click('palette');await click('restart')
+     await click('next')
+     assert.equal(await p.locator('#scene option:checked').innerText(),'Orbit')
+     await click('prev')
+     assert.equal(await p.locator('#scene option:checked').innerText(),'Genesis')
+   }
+   await click('leave')
+ }
  assert.deepEqual(errors,[])
  console.log('OK')
  }finally{await b.close()}
