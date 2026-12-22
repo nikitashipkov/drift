@@ -12,13 +12,14 @@ function smooth(x){
 // Rebuild only verified personal flights. Older saves contain scores alone.
 function memory(level,record,count){
   if(!Array.isArray(record))return null
-  const [angle,power]=record
+  const [angle,power,offset=0]=record
   if(!Number.isFinite(angle)||!Number.isFinite(power)||power<4||power>100)return null
-  const s=launch(angle,power*5),points=[[s.x,s.y]]
+  const s=launch(angle,power*5,offset),points=[[s.x,s.y]]
   let result
   do{
+    const before=s.jumps
     result=advance(s,level)
-    points.push([s.x,s.y])
+    points.push([s.x,s.y,s.jumps!==before])
   }while(result==='flight')
   if(result!=='win'||s.mask.toString(2).split('1').length-1!==count)return null
   return {points,mask:s.mask}
@@ -62,11 +63,11 @@ function galaxy(gold){
   return disk
 }
 
-export function createFinale(canvas,best,records,origin){
+export function createFinale(canvas,best,records,origin,first=0){
   const c=canvas.getContext('2d')
   const gold=best.every(n=>n===3)
   const color=gold?'#ffbc53':'#63dfff'
-  const memories=levels.map((l,i)=>memory(l,records[i],best[i]))
+  const memories=levels.slice(first,first+10).map((l,i)=>memory(l,records[i],best[i]))
   const disk=galaxy(gold)
   const nodes=best.flatMap((count,i)=>{
     const mask=memories[i]?.mask??((1<<count)-1)
@@ -122,7 +123,11 @@ export function createFinale(canvas,best,records,origin){
         const end=Math.floor(progress*(m.points.length-1))
         c.beginPath()
         c.moveTo(...m.points[0])
-        for(let j=1;j<=end;j++)c.lineTo(...m.points[j])
+        for(let j=1;j<=end;j++){
+          const [x,y,jump]=m.points[j]
+          if(jump)c.moveTo(x,y)
+          else c.lineTo(x,y)
+        }
         c.globalAlpha=(1-.7*smooth((t-4.9)/1.5))*(1-pull)
         c.strokeStyle='#57caff26'
         c.lineWidth=9
@@ -130,7 +135,7 @@ export function createFinale(canvas,best,records,origin){
         c.lineWidth=1.65
         c.strokeStyle=i%2?'#ffcf88':'#8deaff'
         c.stroke()
-        flare(c,...m.points[end],17,color)
+        flare(c,m.points[end][0],m.points[end][1],17,color)
       })
       c.restore()
     }

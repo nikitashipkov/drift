@@ -82,7 +82,7 @@ export function sky(c,level){
     if(r>.91)glow(c,x,y,4,'#598aff33')
     circle(c,x,y,.3+r*.64,'rgba(200,218,255,'+(.15+r*.75)+')')
   }
-  level.planets.forEach((p,i)=>planet(c,p,i))
+  level.planets.forEach((p,i)=>{if(!p[4])planet(c,p,i%5)})
 }
 export function objects(c,l,mask,t){
   const [x,y]=l.goal,pulse=Math.sin(t*.004)
@@ -120,7 +120,10 @@ export function threadLayer(c,{paths,sizes,n}){
     const end=k+sizes[i]
     c.beginPath()
     c.moveTo(paths[k++],paths[k++])
-    while(k<end)c.lineTo(paths[k++],paths[k++])
+    while(k<end){
+      if(Number.isNaN(paths[k])){k+=2;c.moveTo(paths[k++],paths[k++])}
+      else c.lineTo(paths[k++],paths[k++])
+    }
     // Keep a sparse set of bright filaments even in the dense preview.
     const emphasis=Math.pow(.5+.5*Math.cos(i*2.39996),12)
     c.strokeStyle=emphasis>.72?'#8aeeff':'#219eda'

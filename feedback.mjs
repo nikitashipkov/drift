@@ -78,6 +78,11 @@ for(const name in settings){
 
 export function feedback(event,n){
   switch(event){
+    case 'warp':
+      pulse([8,45,9])
+      tone(180,.16,.34,0,920)
+      bell(660,.1,.07)
+      break
     case 'pull':
       pulse(8)
       tone(220,.11,.14,0,294)

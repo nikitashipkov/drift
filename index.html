@@ -16,6 +16,8 @@
 </svg></button></div></header>
 <section><canvas id="sky"></canvas><canvas id="fan"></canvas><canvas id="game"></canvas></section>
 <div id="hint" role="status">Потяни назад и отпусти</div>
+<div id="lesson"></div>
+<label id="timing" hidden>Старт <input type="range" min="0" max="480" step="30" value="0" id="delay"><output id="seconds"></output></label>
 <footer>
 <div class="meters"><div id="bar"></div><output id="power"></output><output id="angle"></output></div>
 </footer>
@@ -28,8 +30,10 @@
 </div>
 <dialog><h2></h2><p></p><div id="actions"></div><button id="reward" class="unlock" hidden>Обсерватория</button><button id="replay" hidden>Посмотреть финал</button></dialog>
 <dialog id="settings" aria-labelledby="menuTitle">
-<div class="menuBar"><h2 id="menuTitle">Уровни</h2><button id="close" aria-label="Закрыть меню">×</button></div>
+<div class="menuBar"><h2 id="menuTitle">Звёздная карта</h2><output id="progress"></output><button id="close" aria-label="Закрыть меню">×</button></div>
+<div class="chapterNav"><button id="previousChapter" aria-label="Предыдущая глава">‹</button><strong id="mapTitle"></strong><output id="chapterScore"></output><button id="nextChapter" aria-label="Следующая глава">›</button></div>
 <div id="choices"></div>
+<div id="mapHint"></div>
 <button id="explore" class="unlock">Обсерватория</button>
 <div id="options"><button id="sound">Звук</button><button id="haptic">Вибрация</button></div>
 </dialog>

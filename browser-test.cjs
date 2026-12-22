@@ -7,7 +7,9 @@ const assert=require('node:assert/strict')
  try{
  for(const touch of [false,true]){
  const p=await b.newPage({viewport:touch?{width:844,height:390}:{width:1440,height:900},hasTouch:touch, isMobile:touch,deviceScaleFactor:touch?2:1})
- p.on('pageerror',console.error)
+ const errors=[]
+ p.on('pageerror',e=>{errors.push(e.message);console.error(e)})
+ if(process.env.FAST)await p.clock.install()
  const url=process.env.DRIFT_URL||'http://127.0.0.1:8080/'
  await p.goto(url+'?debug=1')
  const state=()=>p.evaluate(()=>inspectDrift())
@@ -91,7 +93,7 @@ const assert=require('node:assert/strict')
  await wait('flight')
  await key('r')
  assert.equal((await state()).shot,null)
- for(const [i,[a,power,ticks]] of shots.entries()){
+ for(const [i,[a,power,ticks,offset]] of shots.entries()){
    if(i===3){
      await p.evaluate(()=>{localStorage.drift=JSON.stringify([3,3,3])})
      await p.reload()
@@ -124,17 +126,27 @@ const assert=require('node:assert/strict')
      }))
      console.log('fps',touch,fps)
    }
+   if(offset){
+     await p.locator('#delay').press('Home')
+     for(let j=0;j<offset/30;j++)await p.locator('#delay').press('ArrowRight')
+     assert.equal((await state()).offset,offset)
+   }
    await aim(a,power)
-   await wait(i===shots.length-1?'finale':'win')
+   if(process.env.FAST)await p.clock.fastForward(11000)
+   await wait(i%10===9?'finale':'win')
    const s=await state()
    assert.equal(s.shot.ticks,ticks)
    assert.equal(s.shot.mask,7)
    assert.deepEqual(s.forecast,s.trail)
    console.log(i,ticks,'OK')
-   if(i<shots.length-1)await click('Дальше')
+   if(i%10!==9)await click('Дальше')
    else{
      assert.equal(await p.locator('#cinema button').count(),0)
      assert.equal(await p.locator('#credits').textContent(),'DRIFT30 / 30 ★')
+     if(i<shots.length-1){
+       await key('Escape')
+       await click('Следующая глава')
+     }
    }
  }
  await p.waitForFunction(()=>inspectDrift().phase==='end',null,{timeout:20000})
@@ -148,7 +160,11 @@ const assert=require('node:assert/strict')
  await key('Escape')
  await wait('end')
  assert.match(await p.locator('dialog p').textContent(),/30 \/ 30/)
- await p.getByText(/Slingshot ·/).click()
+ await p.getByText(/Twin Suns ·/).click()
+ await p.locator('#menu').click()
+ assert.equal(await p.locator('#progress').textContent(),'150 / 150 ★')
+ await p.locator('#nextChapter').click()
+ await p.locator('#choices button').nth(2).click()
  await aim(-41.5,68)
  await key('r')
  await p.waitForTimeout(650)
@@ -174,6 +190,7 @@ const assert=require('node:assert/strict')
    await p.waitForTimeout(1000)
    if(!process.env.NO_SCREENSHOTS)await p.screenshot({path:'slingshot.png'})
  }
+ assert.deepEqual(errors,[])
  await p.close()
  }
  }finally{await b.close()}

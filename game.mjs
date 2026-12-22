@@ -1,7 +1,8 @@
 import {observatory} from './observatory.mjs'
 import {feedback,soundtrack,silence} from './feedback.mjs'
 import {createFinale} from './finale.mjs'
-import {launch,advance,dt} from './physics.mjs'
+import {launch,advance,dt,bodies} from './physics.mjs'
+import {chapters,drawMap,drawField,burst} from './campaign.mjs'
 import {levels} from './levels.mjs'
 import {sky,objects,threadLayer,circle,glow} from './art.mjs'
 
@@ -25,15 +26,17 @@ try{
   const saved=JSON.parse(localStorage.driftFlights)
   if(Array.isArray(saved))records=records.map((_,i)=>saved[i]??null)
 }catch{}
-const complete=()=>best.every(n=>n!==null)
-const score=()=>best.reduce((a,b)=>a+b,0)
-const maximum=levels.length*3
+let first=0,offset=0,page=0,effects=[]
+const chapterBest=()=>best.slice(first,first+10)
+const complete=()=>chapterBest().every(n=>n!==null)
+const score=()=>chapterBest().reduce((a,b)=>a+b,0)
+const maximum=30
 const number=i=>String(i+1).padStart(2,'0')
 const format=n=>n.toFixed(1).replace(/\.0$/,'').replace('.',',').replace('-','−')
 const aiming=()=>phase==='aim'
 const visible=()=>aiming()&&power>0
 function request(n){
-  pending={id:version,index,a:angle,v:power*5,n}
+  pending={id:version,index,a:angle,v:power*5,n,offset}
   if(!busy)send()
 }
 function send(){
@@ -60,7 +63,7 @@ function setAim(a,p){
   clearTimeout(refine)
   pending=null
   if(!visible()){$('#fan').hidden=true;return}
-  const s=launch(angle,power*5)
+  const s=launch(angle,power*5,offset)
   forecast=[[s.x,s.y]]
   let result
   do{
@@ -97,19 +100,39 @@ function reset(){
   drag=null
   phase='aim'
   shot=null
+  effects=[]
+  $('#timing').hidden=!level.timed
   stars(0)
   if(!intro)hint.textContent=''
   setAim(angle,power)
 }
 function openLevel(i){
   index=i
+  first=Math.floor(i/10)*10
   level=levels[i]
+  offset=0
+  $('#delay').value=0
+  $('#seconds').textContent='0 с'
+  $('main').style.setProperty('--accent',chapters[first/10][1])
+  const tips=[]
+  if(level.gate)tips.push('Вход → выход без потери скорости')
+  if(level.planets.some(p=>p[3]<0))tips.push('Розовый мир отталкивает')
+  if(level.pulse)tips.push('Волна толкает частицу')
+  if(level.timed)tips.push('Сдвигай время старта')
+  if(!tips.length&&first===30)tips.push('Обогни горизонт чёрной дыры')
+  $('#lesson').textContent=tips.join(' · ')
   $('#level').textContent=number(i)+'   /   '+level.name
   angle=-23*degree
   power=58
   phase='loading'
   resize()
   reset()
+}
+$('#delay').oninput=e=>{
+  if(!aiming()||drag)return
+  offset=Number(e.target.value)
+  $('#seconds').textContent=format(offset/120)+' с'
+  setAim(angle,power)
 }
 function fire(){
   stopIntro()
@@ -118,7 +141,8 @@ function fire(){
   phase='flight'
   clearTimeout(refine)
   $('#fan').hidden=true
-  shot=launch(angle,power*5)
+  $('#timing').hidden=true
+  shot=launch(angle,power*5,offset)
   trail=[[shot.x,shot.y]]
   last=performance.now()
   acc=0
@@ -156,7 +180,7 @@ function playFinale(){
   $('#credits').style.opacity=0
   cinema.classList.toggle('gold',score()===maximum)
   $('#credits strong').textContent=score()+' / '+maximum+' ★'
-  drawFinale=createFinale($('#cinema canvas'),best,records,origin)
+  drawFinale=createFinale($('#cinema canvas'),chapterBest(),records.slice(first,first+10),origin,first)
   filmTime=0
   last=0
   drawFinale(0)
@@ -171,12 +195,25 @@ function finish(){
   cinema.hidden=true
   drawFinale=null
   phase='end'
-  panel(score()===maximum?'Сверхновая':'Первый свет',score()+' / '+maximum+' ★',levels.map((l,i)=>[number(i)+'  '+l.name+' · '+best[i]+' ★',()=>openLevel(i)]))
+  const buttons=levels.slice(first,first+10).map((l,i)=>[number(first+i)+'  '+l.name+' · '+best[first+i]+' ★',()=>openLevel(first+i)])
+  if(first+10<levels.length)buttons.push(['Следующая глава',()=>openLevel(first+10)])
+  const campaignScore=best.reduce((sum,n)=>sum+(n??0),0)
+  panel(score()===maximum?'Сверхновая':'Первый свет',chapters[first/10][0]+' · '+score()+' / '+maximum+' ★ · Всего '+campaignScore+' / '+levels.length*3+' ★',buttons)
+}
+function flash([x,y],color,t,radius=80,duration=540){
+  effects.push({x,y,color,start:t,radius,duration})
 }
 function tick(t){
-  const before=shot.mask,result=advance(shot,level)
+  const before=shot.mask,jumps=shot.jumps,waves=shot.waves,result=advance(shot,level)
   trail.push([shot.x,shot.y])
+  if(shot.jumps!==jumps){
+    flash(level.gate,'#c798ff',t)
+    flash(level.gate.slice(2),'#66edff',t)
+    feedback('warp')
+  }
+  if(waves!==shot.waves)flash([shot.x,shot.y],'#ff9755',t)
   if(before!==shot.mask){
+    level.stars.forEach((star,i)=>{if((before^shot.mask)&(1<<i))flash(star,'#ffe97b',t)})
     stars(shot.mask)
     feedback('star',shot.mask.toString(2).split('1').length-1)
   }
@@ -184,25 +221,26 @@ function tick(t){
   feedback(result)
   phase=result
   if(result==='win'){
+    flash(level.goal,'#ffb54d',t,295,1150)
     const count=shot.mask.toString(2).split('1').length-1
     const wasComplete=complete(),wasPerfect=score()===maximum
     if(count>=(best[index]??0)){
       best[index]=count
-      records[index]=[angle,power]
+      records[index]=[angle,power,offset]
       try{
         localStorage.drift=JSON.stringify(best)
         localStorage.driftFlights=JSON.stringify(records)
       }catch{}
     }
     $('#watch').hidden=!complete()
-    if(complete()&&(!wasComplete||index===levels.length-1||(!wasPerfect&&score()===maximum))){
+    if(complete()&&(!wasComplete||index===first+9||(!wasPerfect&&score()===maximum))){
       playFinale()
       return
     }
     const buttons=[['Повтор',reset]]
     if(complete())buttons.push(['Итог',finish])
-    if(index<levels.length-1)buttons.push(['Дальше',()=>openLevel(index+1)])
-    else if(!complete())buttons.push(['Продолжить',()=>openLevel(best.indexOf(null))])
+    if(index<first+9)buttons.push(['Дальше',()=>openLevel(index+1)])
+    else if(!complete())buttons.push(['Продолжить',()=>openLevel(first+chapterBest().indexOf(null))])
     panel(level.name+' пройден',count+' / 3 ★   ·   Рекорд '+best[index],buttons)
   }else{
     missTime=t
@@ -222,30 +260,25 @@ function key(k){
   setAim(angle+da*degree*.1,power+dp*.5)
 }
 const settings=$('#settings')
+function mapPage(i){
+  page=(i+chapters.length)%chapters.length
+  drawMap(page,index,best,levels,n=>{settings.close();openLevel(n)})
+}
+$('#previousChapter').onclick=()=>mapPage(page-1)
+$('#nextChapter').onclick=()=>mapPage(page+1)
 function showMenu(){
   if(drag||dialog.open||settings.open||phase==='finale')return
   stopIntro()
   silence()
-  $('#choices').replaceChildren(...levels.map((l,i)=>{
-    const b=document.createElement('button')
-    b.textContent=number(i)+'  '+l.name
-    if(i===index)b.setAttribute('aria-current','true')
-    const mark=document.createElement('span')
-    mark.textContent=best[i]===null?'—':best[i]+' ★'
-    b.append(mark)
-    b.onclick=()=>{
-      settings.close()
-      openLevel(i)
-    }
-    return b
-  }))
+  mapPage(first/10)
   settings.showModal()
 }
 function explore(){
   const source=dialog.open?dialog:settings
   source.close()
   $('main').inert=true
-  observatory({completed:complete(),perfect:score()===maximum},()=>{
+  const origins=best.slice(0,10)
+  observatory({completed:origins.every(n=>n!==null),perfect:origins.every(n=>n===3)},()=>{
     $('main').inert=false
     last=0
     source.showModal()
@@ -299,6 +332,7 @@ onkeydown=e=>{
     }
     return
   }
+  if(e.target.closest?.('input')&&e.code!=='Space'&&e.code!=='KeyR')return
   if(e.target.closest?.('button')&&e.code==='Space')return
   if(e.ctrlKey||e.altKey||e.metaKey||!['Space','KeyR','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code))return
 
@@ -310,7 +344,7 @@ const main=$('main')
 main.onpointerdown=e=>{
   if(!e.isPrimary||e.button!==0||drag)return
   stopIntro()
-  if(!aiming()||e.target.closest('button'))return
+  if(!aiming()||e.target.closest('button,label'))return
   feedback('pull')
   main.setPointerCapture(e.pointerId)
   drag={step:0,id:e.pointerId,x:e.clientX,y:e.clientY,a:angle,p:power}
@@ -347,7 +381,10 @@ document.onvisibilitychange=()=>{cancel();last=0;acc=0}
 function line(points,start,end,width,color){
   c.beginPath()
   c.moveTo(...points[start])
-  for(let i=start+1;i<=end;i++)c.lineTo(...points[i])
+  for(let i=start+1;i<=end;i++){
+    if(level.gate&&Math.hypot(points[i][0]-points[i-1][0],points[i][1]-points[i-1][1])>120)c.moveTo(...points[i])
+    else c.lineTo(...points[i])
+  }
   c.lineWidth=width
   c.strokeStyle=color
   c.stroke()
@@ -361,7 +398,7 @@ function path(points,flight){
     const alpha=flight?1-(end-j)/155:debug?1:Math.min(1,(264-i)/96)
     c.globalAlpha=alpha
     line(points,i,j,16,'#a5eaff0b')
-    line(points,i,j,7,'#c7f7ff33')
+    line(points,i,j,7,flight?chapters[first/10][1]+'85':'#c7f7ff33')
     line(points,i,j,2,'#fffdf3')
   }
   c.globalAlpha=1
@@ -405,19 +442,22 @@ function frame(t){
     if(++frames===30){slow=total>30*(innerWidth<960?36:21);frames=total=0}
   }
   if(phase==='flight'){
-    acc+=elapsed/1000
+    const near=bodies(level,offset+shot.ticks).some(([x,y,r])=>Math.hypot(shot.x-x,shot.y-y)<r+35)
+    acc+=elapsed/1000*(near?.6:1)
     while(acc>=dt&&phase==='flight'){acc-=dt;tick(t)}
   }else if(['out','collision','timeout'].includes(phase)&&t-missTime>=500)reset()
   c.clearRect(-120,0,1720,900)
+  drawField(c,level,offset+(shot?.ticks||0),t,first/10)
   if(visible()){path(forecast,false);handle(t)}
   if(shot)path(trail,true)
   objects(c,level,shot?.mask||0,t)
+  effects=effects.filter(e=>burst(c,e,t))
   const {x,y}=shot||{x:200,y:640}
   glow(c,x,y,33,'#8bdcff66')
   glow(c,x,y,14,'#dcfaffbb')
   circle(c,x,y,5,'white')
   if(phase==='collision')glow(c,x,y,60*(1-(t-missTime)/500),'#fff4ce')
 }
-if(debug)window.inspectDrift=()=>({phase,forecast,trail,shot,index,best,angle,power})
+if(debug)window.inspectDrift=()=>({phase,forecast,trail,shot,index,best,angle,power,offset})
 openLevel(Math.max(0,best.indexOf(null)))
 requestAnimationFrame(frame)

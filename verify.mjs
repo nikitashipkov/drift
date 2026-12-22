@@ -1,19 +1,26 @@
 import assert from 'node:assert/strict'
 import {levels} from './levels.mjs'
 import {launch,advance} from './physics.mjs'
-function run(level,deg,v=340){
-  const s=launch(deg*Math.PI/180,v)
+function run(level,deg,v=340,offset=0){
+  const s=launch(deg*Math.PI/180,v,offset)
   let result
   do {result=advance(s,level)} while(result==='flight' && s.ticks<1201)
   return [result,s.mask,s.ticks]
 }
 import {shots} from './shots.mjs'
-assert.equal(levels.length,10)
+assert.equal(levels.length,50)
 assert.equal(shots.length,levels.length)
 let previous=Infinity
-for(const [i,[a,p,ticks]] of shots.entries()){
+for(const [i,[a,p,ticks,offset]] of shots.entries()){
   const level=levels[i]
-  assert.deepEqual(run(level,a,p*5),['win',7,ticks])
+  assert.deepEqual(run(level,a,p*5,offset),['win',7,ticks],level.name)
+  if(i>=10){
+    const s=launch(a*Math.PI/180,p*5,offset)
+    while(advance(s,level)==='flight'){}
+    if(level.gate)assert.equal(s.jumps,1)
+    if(level.pulse)assert.ok(s.waves>0)
+    continue
+  }
   if(i<2)continue
   let perfect=0,wins=0
   for(let x=-10;x<=10;x++)for(let y=-8;y<=8;y++){
@@ -37,3 +44,4 @@ for(let i=0;i<1024;i++){
 }
 console.log(stats)
 assert(stats.win && stats.collision && stats.out)
+console.log('Verified',shots.length,'three-star routes')
