@@ -1,0 +1,257 @@
+import {launch,advance,dt} from './physics.mjs'
+import {levels} from './levels.mjs'
+import {sky,objects,threadLayer,circle,glow} from './art.mjs'
+
+const $=s=>document.querySelector(s)
+const c=$('#game').getContext('2d'), threads=$('#fan').getContext('2d')
+const degree=Math.PI/180, debug=new URLSearchParams(location.search).get('debug')==='1'
+const dialog=$('dialog'), hint=$('#hint')
+const worker=new Worker('./fan.mjs',{type:'module'})
+let index=0,level,phase,angle,power,drag,shot,forecast,trail,acc=0,last=0
+let activeIndex,version=0,busy=false,pending,refine,slow=false,frames=0,total=0
+let best=[null,null,null],intro=true,started=performance.now(),missTime
+try{best=JSON.parse(localStorage.drift)||best}catch{}
+const format=n=>n.toFixed(1).replace(/\.0$/,'').replace('.',',').replace('-','−')
+const aiming=()=>phase==='aim'
+const visible=()=>aiming()&&power>0
+function request(n){
+  pending={id:version,index,a:angle,v:power*5,n}
+  if(!busy)send()
+}
+function send(){
+  activeIndex=pending.index
+  busy=true
+  worker.postMessage(pending)
+  pending=null
+}
+worker.onmessage=({data})=>{
+  busy=false
+  if(visible()&&(data.id===version||(data.n<=64&&activeIndex===index&&pending))){
+    threadLayer(threads,data)
+    $('#fan').hidden=false
+  }
+  if(pending)send()
+}
+function setAim(a,p){
+  angle=a
+  power=Math.max(0,Math.min(100,p))
+  $('#angle').textContent=format(angle/degree)+'°'
+  $('#power').textContent=format(power)+'%'
+  $('#bar').style.setProperty('--p',Math.round(power*.24)*100/24+'%')
+  version++
+  clearTimeout(refine)
+  pending=null
+  if(!visible()){$('#fan').hidden=true;return}
+  const s=launch(angle,power*5)
+  forecast=[[s.x,s.y]]
+  let result
+  do{
+    result=advance(s,level)
+    forecast.push([s.x,s.y])
+  }while(result==='flight')
+  request(slow?32:64)
+  refine=setTimeout(()=>request((matchMedia('(pointer:coarse)').matches||innerWidth<960?256:1024)/(slow?2:1)),120)
+}
+function stars(mask){
+  $('#score').innerHTML=[1,2,4].map(bit=>`<svg viewBox="0 0 24 24"><path stroke="currentColor" stroke-width="1.4" fill="${mask&bit?'currentColor':'none'}" d="M12 2 15 9 22 9.5 16.7 14.5 18.3 22 12 18 5.7 22 7.3 14.5 2 9.5 9 9Z"/></svg>`).join('')
+}
+function resize(){
+  const scale=$('section').getBoundingClientRect().width/1600*Math.min(2,devicePixelRatio)
+  for(const canvas of document.querySelectorAll('canvas')){
+    canvas.width=Math.round(1600*scale)
+    canvas.height=Math.round(900*scale)
+    canvas.getContext('2d').setTransform(scale,0,0,scale,0,0)
+  }
+  sky($('#sky').getContext('2d'),level)
+  if(aiming())setAim(angle,power)
+}
+function stopIntro(){
+  if(intro){intro=false;hint.textContent=''}
+}
+function reset(){
+  dialog.close()
+  drag=null
+  phase='aim'
+  shot=null
+  stars(0)
+  if(!intro)hint.textContent=''
+  setAim(angle,power)
+}
+function openLevel(i){
+  index=i
+  level=levels[i]
+  $('#level').textContent='0'+(i+1)+'   /   '+level.name
+  angle=-23*degree
+  power=58
+  phase='loading'
+  resize()
+  reset()
+}
+function fire(){
+  stopIntro()
+  if(!aiming()||drag||power<4)return
+  phase='flight'
+  clearTimeout(refine)
+  $('#fan').hidden=true
+  shot=launch(angle,power*5)
+  trail=[[shot.x,shot.y]]
+  last=performance.now()
+  acc=0
+}
+function panel(title,subtitle,buttons){
+  $('h2').textContent=title
+  $('p').textContent=subtitle
+  $('#actions').replaceChildren()
+  for(const [label,action] of buttons){
+    const btn=document.createElement('button')
+    btn.textContent=label
+    btn.onclick=action
+    $('#actions').append(btn)
+  }
+  $('#actions').lastChild.className='primary'
+  dialog.showModal()
+}
+function finish(){
+  phase='end'
+  panel('Серия завершена',best.reduce((a,b)=>a+b,0)+' / 9 ★',levels.map((l,i)=>[l.name+' · '+best[i]+' ★',()=>openLevel(i)]))
+}
+function tick(t){
+  const before=shot.mask,result=advance(shot,level)
+  trail.push([shot.x,shot.y])
+  if(before!==shot.mask)stars(shot.mask)
+  if(result==='flight')return
+  phase=result
+  if(result==='win'){
+    const count=shot.mask.toString(2).split('1').length-1
+    best[index]=Math.max(best[index]??0,count)
+    try{localStorage.drift=JSON.stringify(best)}catch{}
+    panel(level.name+' пройден',count+' / 3 ★   ·   Рекорд '+best[index],[['Повтор',reset],...(index<2&&best.every(v=>v!==null)?[['Итог',finish]]:[]),index===2?['Итог',finish]:['Дальше',()=>openLevel(index+1)]])
+  }else{
+    missTime=t
+    hint.textContent={out:'За пределами поля',collision:'Столкновение',timeout:'Время вышло'}[result]
+  }
+}
+function retry(){
+  stopIntro()
+  if(phase!=='end'&&!['out','timeout','collision'].includes(phase))reset()
+}
+function key(k){
+  stopIntro()
+  if(k==='KeyR')return retry()
+  if(!aiming()||drag)return
+  if(k==='Space')return fire()
+  const da=(k==='ArrowRight')-(k==='ArrowLeft'),dp=(k==='ArrowUp')-(k==='ArrowDown')
+  setAim(angle+da*degree*.1,power+dp*.5)
+}
+$('#retry').onclick=retry
+$('#fire').onclick=fire
+for(const b of document.querySelectorAll('[data-key]'))b.onclick=()=>key(b.dataset.key)
+dialog.oncancel=e=>e.preventDefault()
+onkeydown=e=>{
+  if(e.ctrlKey||e.altKey||e.metaKey||!['Space','KeyR','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code))return
+
+  if(dialog.open&&e.code!=='KeyR')return
+  e.preventDefault()
+  key(e.code)
+}
+const main=$('main')
+main.onpointerdown=e=>{
+  if(!e.isPrimary||e.button!==0||drag)return
+  stopIntro()
+  if(!aiming()||e.target.closest('button'))return
+  main.setPointerCapture(e.pointerId)
+  drag={id:e.pointerId,x:e.clientX,y:e.clientY,a:angle,p:power}
+}
+function move(e){
+  if(e.pointerId!==drag?.id)return
+  const scale=1600/$('section').getBoundingClientRect().width
+  const dx=(drag.x-e.clientX)*scale,dy=(drag.y-e.clientY)*scale
+  const len=Math.hypot(dx,dy)
+  setAim(Math.atan2(dy,dx),len/3)
+  return len
+}
+main.onpointermove=move
+main.onpointerup=e=>{
+  if(e.pointerId!==drag?.id)return
+  if(move(e)<12)return cancel()
+  drag=null
+  fire()
+}
+function cancel(){
+  if(!drag)return
+  const {a,p}=drag
+  drag=null
+  setAim(a,p)
+}
+main.onpointercancel=main.onlostpointercapture=e=>{if(e.pointerId===drag?.id)cancel()}
+onblur=cancel
+onresize=()=>{cancel();resize()}
+document.onvisibilitychange=()=>{cancel();last=0;acc=0}
+
+function line(points,start,end,width,color){
+  c.beginPath()
+  c.moveTo(...points[start])
+  for(let i=start+1;i<=end;i++)c.lineTo(...points[i])
+  c.lineWidth=width
+  c.strokeStyle=color
+  c.stroke()
+}
+function path(points,flight){
+  const end=points.length-1,from=flight?Math.max(0,end-155):0
+  const to=flight||debug?end:Math.min(end,264)
+  c.lineCap='round'
+  for(let i=from;i<to;i+=8){
+    const j=Math.min(i+8,to)
+    const alpha=flight?1-(end-j)/155:debug?1:Math.min(1,(264-i)/96)
+    c.globalAlpha=alpha
+    line(points,i,j,16,'#a5eaff0b')
+    line(points,i,j,7,'#c7f7ff33')
+    line(points,i,j,2,'#fffdf3')
+  }
+  c.globalAlpha=1
+}
+function handle(t){
+  const dx=-Math.cos(angle),dy=-Math.sin(angle)
+  let length=power*3
+  if(intro)length*=.8-.2*Math.cos((t-started)*.005)
+  if(dx<0)length=Math.min(length,-188/dx)
+  if(length<9)return
+  if(dy>0)length=Math.min(length,248/dy)
+  const x=200+dx*length,y=640+dy*length
+  c.setLineDash([1.5,6])
+  line([[200,640],[x,y]],0,1,1.5,'white')
+  c.setLineDash([])
+  circle(c,x,y,8,'white',1.5)
+}
+function frame(t){
+  requestAnimationFrame(frame)
+  if(document.hidden)return
+  const elapsed=last?Math.max(0,t-last):0
+  last=t
+  if(intro){
+    const progress=Math.min(1,(t-started)/3400)
+    const a=degree*(-23+2*Math.sin(progress*Math.PI*2))
+    if(Math.abs(angle-a)>.08*degree||progress===1)setAim(a,58)
+    if(progress===1)stopIntro()
+  }
+  if(aiming()&&elapsed){
+    total+=elapsed
+    if(++frames===30){slow=total>30*(innerWidth<960?36:21);frames=total=0}
+  }
+  if(phase==='flight'){
+    acc+=elapsed/1000
+    while(acc>=dt&&phase==='flight'){acc-=dt;tick(t)}
+  }else if(['out','collision','timeout'].includes(phase)&&t-missTime>=500)reset()
+  c.clearRect(0,0,1600,900)
+  if(visible()){path(forecast,false);handle(t)}
+  if(shot)path(trail,true)
+  objects(c,level,shot?.mask||0,t)
+  const {x,y}=shot||{x:200,y:640}
+  glow(c,x,y,33,'#8bdcff66')
+  glow(c,x,y,14,'#dcfaffbb')
+  circle(c,x,y,5,'white')
+  if(phase==='collision')glow(c,x,y,60*(1-(t-missTime)/500),'#fff4ce')
+}
+if(debug)window.inspectDrift=()=>({phase,forecast,trail,shot,index,best,angle,power})
+openLevel(0)
+requestAnimationFrame(frame)

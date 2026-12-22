@@ -1,0 +1,137 @@
+const {chromium}=require('playwright')
+const assert=require('node:assert/strict')
+;(async()=>{
+ const b=await chromium.launch({channel:'chrome'})
+ console.log(b.version())
+ try{
+ for(const touch of [false,true]){
+ const p=await b.newPage({viewport:touch?{width:844,height:390}:{width:1440,height:900},hasTouch:touch, isMobile:touch,deviceScaleFactor:touch?2:1})
+ p.on('pageerror',console.error)
+ const url='http://127.0.0.1:8080/'
+ await p.goto(url+'?debug=1')
+ const state=()=>p.evaluate(()=>inspectDrift())
+ const wait=phase=>p.waitForFunction(x=>inspectDrift().phase===x,phase,{timeout:13000})
+ const key=k=>p.keyboard.press(k)
+ const click=name=>p.locator("dialog").getByText(name,{exact:true}).click()
+ const cdp=await p.context().newCDPSession(p)
+ const finger=(type,x,y)=>cdp.send('Input.dispatchTouchEvent',{type:'touch'+type,touchPoints:x?[{x,y}]:[]})
+ async function aim(a,power,abort=false,useTouch=touch){
+   const {x,y,width:w,height:h}=await p.locator('section').boundingBox()
+   const X=x+w*.6,Y=y+h*.45,dx=Math.cos(a*Math.PI/180)*power*3*w/1600,dy=Math.sin(a*Math.PI/180)*power*3*w/1600
+   if(useTouch){
+     await finger('Start',X,Y);await finger('Move',X-dx,Y-dy)
+     await finger(abort?'Cancel':'End')
+   }else{
+     await p.mouse.move(X,Y);await p.mouse.down();await p.mouse.move(X-dx,Y-dy)
+     if(abort)await p.evaluate(()=>dispatchEvent(new Event('blur')))
+     await p.mouse.up()
+   }
+ }
+ await wait('aim')
+ if(!touch)await cdp.send('Emulation.setTouchEmulationEnabled',{enabled:true})
+ await aim(-34,66,true,true)
+ if(!touch)await cdp.send('Emulation.setTouchEmulationEnabled',{enabled:false})
+ await aim(-34,66,true,false)
+ assert.equal((await state()).power,58)
+ if(touch){
+   await p.setViewportSize({width:390,height:844})
+   await aim(-30,60,true,false)
+   await aim(-30,60,true,true)
+   await aim(-15,68)
+   await wait('flight')
+   await p.setViewportSize({width:844,height:390})
+   await key('r')
+   await aim(-30,60,true,false)
+ }
+ const saved=await state()
+ await p.locator('[data-key=ArrowUp]').click()
+ await p.locator('[data-key=ArrowLeft]').click()
+ const changed=await state()
+ assert.equal(changed.power,saved.power+.5)
+ assert.ok(Math.abs((saved.angle-changed.angle)*180/Math.PI-.1)<1e-10)
+ await p.locator('[data-key=ArrowDown]').click()
+ await p.locator('[data-key=ArrowRight]').click()
+ if(!touch){
+   await aim(0,6)
+   await wait('timeout')
+   await wait('aim')
+ }
+ await aim(30,90)
+ await wait('out')
+ await wait('aim')
+ const miss=(await state()).trail
+ await key('Space')
+ await wait('out')
+ assert.deepEqual((await state()).trail,miss)
+ await wait('aim')
+ await key('Space')
+ await wait('flight')
+ await key('r')
+ assert.equal((await state()).shot,null)
+ for(const [i,a,ticks] of [[0,-15,416],[1,-44,401],[2,-41.5,361]]){
+   if(i===1&&!touch){
+     await aim(0,68)
+     await wait('collision')
+     await wait('aim')
+     await aim(-39.1,77)
+     await wait('win')
+     assert.equal((await state()).best[1],0)
+     await click('Повтор')
+   }
+   if(i===2){
+     await aim(-41.5,68)
+     await key('r')
+     await p.waitForTimeout(500)
+     const fps=await p.evaluate(()=>new Promise(resolve=>{
+       let n=0,start
+       function loop(t){
+         start??=t
+         window.dispatchEvent(new KeyboardEvent('keydown',{code:n%2?'ArrowLeft':'ArrowRight'}))
+         if(++n===301)resolve(300000/(t-start))
+         else requestAnimationFrame(loop)
+       }
+       requestAnimationFrame(loop)
+     }))
+     console.log('fps',touch,fps)
+   }
+   await aim(a,68)
+   await wait('win')
+   const s=await state()
+   assert.equal(s.shot.ticks,ticks)
+   assert.equal(s.shot.mask,7)
+   assert.deepEqual(s.forecast,s.trail)
+   console.log(i,ticks,'OK')
+   await click(i===2?'Итог':'Дальше')
+ }
+ await wait('end')
+ assert.match(await p.locator('dialog p').textContent(),/9 \/ 9/)
+ await p.getByText(/Slingshot ·/).click()
+ await aim(-41.5,68)
+ await key('r')
+ await p.waitForTimeout(650)
+ assert.equal((await state()).shot,null)
+ assert.equal(await p.locator('#score [fill="none"]').count(),3)
+ await p.screenshot({path:touch?'mobile.png':'debug.png',scale:'css'})
+ if(touch){
+   await p.setViewportSize({width:390,height:844})
+   await p.waitForTimeout(500)
+   await p.screenshot({path:'portrait.png',scale:'css'})
+ }
+ await p.reload()
+ await wait('aim')
+ assert.deepEqual((await state()).best,[3,3,3])
+ if(!touch){
+   await p.goto(url)
+   for(const a of [-15,-44]){
+     await aim(a,68)
+     await click('Дальше')
+   }
+   await aim(-41.5,68)
+   await key('r')
+   await p.waitForTimeout(1000)
+   await p.screenshot({path:'slingshot.png'})
+ }
+ await p.close()
+ }
+ }finally{await b.close()}
+})()
