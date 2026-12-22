@@ -226,7 +226,6 @@ function showMenu(){
   if(drag||dialog.open||settings.open||phase==='finale')return
   stopIntro()
   silence()
-  $('#explore').hidden=!complete()
   $('#choices').replaceChildren(...levels.map((l,i)=>{
     const b=document.createElement('button')
     b.textContent=number(i)+'  '+l.name
@@ -243,11 +242,10 @@ function showMenu(){
   settings.showModal()
 }
 function explore(){
-  if(!complete())return
   const source=dialog.open?dialog:settings
   source.close()
   $('main').inert=true
-  observatory(score()===maximum,()=>{
+  observatory({completed:complete(),perfect:score()===maximum},()=>{
     $('main').inert=false
     last=0
     source.showModal()

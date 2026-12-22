@@ -361,12 +361,13 @@ addEventListener('keydown',e=>{
     else leave()
   }
 })
-export function observatory(perfect,onExit){
+export function observatory({completed,perfect},onExit){
   exit=onExit
-  limit=perfect?7:6
+  const visible=perfect?scenes.length:scenes.length-1
+  limit=completed?visible:2
   root.hidden=false
-  $('scene').replaceChildren(...scenes.map(([name],i)=>{
-    const option=new Option(name+(i>=limit?' · 30 ★':''),i)
+  $('scene').replaceChildren(...scenes.slice(0,visible).map(([name],i)=>{
+    const option=new Option(name+(i>=limit?' · после всех 10 уровней':''),i)
     option.disabled=i>=limit
     return option
   }))
