@@ -2,6 +2,7 @@ import {step,dt} from './physics.mjs'
 import {planet,glow,circle} from './art.mjs'
 import {ambience,silence} from './feedback.mjs'
 import {solarSystem} from './solar.mjs'
+import {collision} from './collision.mjs'
 
 const $=id=>document.getElementById(id)
 const debug=new URLSearchParams(location.search).get('debug')==='1'
@@ -15,10 +16,11 @@ const scenes=[
   ['Galaxy',[[0,0,33,24100000]],.69,4],
   ['Infinity',[[-245,0,57,18500000],[245,0,57,18500000]],1,0],
   ['Supernova',[[0,0,28,1500000]],1,2],
-  ['Solar System',[[0,0,48,1150000]],.52,0]
+  ['Solar System',[[0,0,48,1150000]],.52,0],
+  ['Collision',[],1,1]
 ]
-const order=[0,1,7,2,3,4,5,6]
-let solar,position
+const order=[0,1,7,8,2,3,4,5,6]
+let solar,position,merger
 const defaultHint=$('obsHint').textContent
 const colors=[
   ['#2d90eb','#51e2ff','#afffff','#898aff'],
@@ -229,12 +231,14 @@ function release(){
 }
 function switchScene(i){
   release()
+  merger?.dispose()
+  merger=null
   position=(i+limit)%limit
   scene=order[position]
   const [,bodies,ratio,palette]=scenes[scene]
   world=bodies.map(b=>b.slice())
   projection=ratio
-  tilt=[-.26,-.32,-.17,0,-.32,-.22,0,-.12][scene]
+  tilt=[-.26,-.32,-.17,0,-.32,-.22,0,-.12,0][scene]
   solar=scene===7?solarSystem(world,orbit):null
   $('obsHint').textContent=solar?'Перетащи планету на новую орбиту · Масштаб условный':defaultHint
   theme=palette
@@ -244,10 +248,16 @@ function switchScene(i){
   clock=sceneTime=acc=beat=cost=frames=0
   previous=0
   particles=[]
+  $('encounter').hidden=scene!==8
+  if(scene===8){
+    $('obsHint').textContent='Потяни, чтобы повернуть камеру'
+    merger=collision(root,field,top)
+  }
   count=matchMedia('(pointer:coarse)').matches?5000:10000
   if(scene===6)count*=2
   if(solar)count=1600
-  fill(count)
+  if(merger)count=merger.count
+  else fill(count)
   resize()
   sync()
   silence()
@@ -272,7 +282,7 @@ function frame(t){
   $('obsHint').style.opacity=sceneTime>5?0:1
   acc+=elapsed*speeds[speed]
   cost+=elapsed
-  if(!solar&&++frames===60){
+  if(!merger&&!solar&&++frames===60){
     const mobile=matchMedia('(pointer:coarse)').matches
     const max=mobile?12000:50000
     if(cost>(mobile?2.12:1.18))count=Math.max(5000,Math.floor(count*.78))
@@ -286,6 +296,11 @@ function frame(t){
   const ticks=Math.floor(acc/dt)
   acc-=ticks*dt
   clock+=ticks*dt
+  if(merger){
+    const palette=colors[theme]
+    merger.draw(ticks,scale,tall,$('gravity').value/100,[palette[2],palette[0]])
+    return
+  }
   solar?.advance(ticks)
   if(scene===6&&clock>=3.65){
     clock=0
@@ -308,11 +323,13 @@ field.onpointerdown=e=>{
   const [x,y]=point(e)
   const hit=world.findIndex(([u,v,r])=>Math.hypot(x-u,(y-v)*projection)<=Math.max(r,23/scale))
   drag={id:e.pointerId,x:e.clientX,y:e.clientY,hit,t:performance.now()}
+  if(merger)return merger.start(e)
   if(solar?.grab(x,y,projection,scale))drag.planet=true
   else if(hit<0)extra=world.push([x,y,9,(solar?180000:18000000)*$('gravity').value/100])-1
 }
 field.onpointermove=e=>{
   if(e.pointerId!==drag?.id)return
+  if(merger)return merger.move(e)
   const body=world[drag.hit<0?extra:drag.hit]
   const [x,y]=point(e)
   if(drag.planet)return solar.move(x,y)
@@ -337,7 +354,21 @@ $('gravity').oninput=e=>{
 $('palette').onclick=()=>{theme=(theme+1)%colors.length;sync();clear(ink)}
 $('pace').onclick=()=>{speed=(speed+1)%speeds.length;sync()}
 $('cycle').onclick=()=>{auto=!auto;sceneTime=0;beat=1;sync()}
-$('restart').onclick=()=>switchScene(position)
+$('restart').onclick=()=>{
+  if(merger){merger.reset();sceneTime=0;beat=1}
+  else switchScene(position)
+}
+for(const id of ['impact','approach']){
+  const slider=$(id)
+  slider.oninput=()=>slider.nextElementSibling.textContent=slider.value+(id==='impact'?'°':'')
+  slider.onchange=()=>{
+    if(!merger)return
+    merger.reset()
+    sceneTime=0
+    beat=1
+    previous=0
+  }
+}
 for(const event of ['fullscreenchange','webkitfullscreenchange']){
   document.addEventListener(event,()=>{
     if(!document.fullscreenElement&&!document.webkitFullscreenElement){
@@ -360,6 +391,8 @@ $('immerse').onclick=async()=>{
 }
 function leave(){
   release()
+  merger?.dispose()
+  merger=null
   cancelAnimationFrame(animation)
   root.hidden=true
   showUI()
@@ -383,7 +416,7 @@ addEventListener('keydown',e=>{
 export function observatory({completed,perfect},onExit){
   exit=onExit
   const visible=perfect?scenes.length:scenes.length-1
-  limit=completed?visible:3
+  limit=completed?visible:4
   root.hidden=false
   $('scene').replaceChildren(...order.slice(0,visible).map((id,i)=>{
     const name=scenes[id][0]

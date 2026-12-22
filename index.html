@@ -39,6 +39,10 @@
 <button id="leave">‹ Назад</button><span>DRIFT <b>/</b> ОБСЕРВАТОРИЯ</span>
 <button id="immerse" title="На весь экран без интерфейса" aria-label="На весь экран без интерфейса"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M3 9V3H9 M15 3H21V9 M21 15V21H15 M9 21H3V15"/></svg></button>
 </div>
+<div id="encounter" hidden>
+<label>Скорость <input id="approach" type="range" min="35" max="90" value="65" step="5"><output>65</output></label>
+<label>Угол <input id="impact" type="range" min="-45" max="45" value="32"><output>32°</output></label>
+</div>
 <div class="obsBottom">
 <div id="obsHint">Двигай планеты или удерживай поле для притяжения</div>
 <div class="sceneNav"><button id="prev" aria-label="Предыдущая сцена">‹</button><select id="scene" aria-label="Сцена"></select><button id="next" aria-label="Следующая сцена">›</button></div>
