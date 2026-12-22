@@ -149,8 +149,6 @@ function key(k){
   const da=(k==='ArrowRight')-(k==='ArrowLeft'),dp=(k==='ArrowUp')-(k==='ArrowDown')
   setAim(angle+da*degree*.1,power+dp*.5)
 }
-$('#retry').onclick=retry
-$('#fire').onclick=fire
 const full=$('#fullscreen')
 function syncScreen(){
   const active=!!(document.fullscreenElement||document.webkitFullscreenElement)
@@ -179,7 +177,6 @@ full.onclick=async()=>{
 document.addEventListener('fullscreenchange',syncScreen)
 document.addEventListener('webkitfullscreenchange',syncScreen)
 syncScreen()
-for(const b of document.querySelectorAll('[data-key]'))b.onclick=()=>key(b.dataset.key)
 dialog.oncancel=e=>e.preventDefault()
 onkeydown=e=>{
   if(e.ctrlKey||e.altKey||e.metaKey||!['Space','KeyR','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code))return
