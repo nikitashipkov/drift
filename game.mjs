@@ -1,8 +1,8 @@
 import {observatory} from './observatory.mjs'
-import {feedback,soundtrack,silence} from './feedback.mjs'
+import {feedback,soundtrack,silence,scoreFlight} from './feedback.mjs'
 import {createFinale} from './finale.mjs'
 import {launch,advance,dt,bodies} from './physics.mjs'
-import {chapters,drawMap,drawField,burst} from './campaign.mjs'
+import {chapters,drawMap,drawField,burst,belt} from './campaign.mjs'
 import {levels} from './levels.mjs'
 import {sky,objects,threadLayer,circle,glow} from './art.mjs'
 
@@ -14,6 +14,8 @@ const worker=new Worker('./fan.mjs',{type:'module'})
 let index=0,level,phase,angle,power,drag,shot,forecast,trail,acc=0,last=0
 let activeIndex,version=0,busy=false,pending,refine,slow=false,frames=0,total=0
 let intro=true,started=performance.now(),missTime
+let rings,ghosts=[],skyTime=0,winTime,willWin
+const reduced=matchMedia('(prefers-reduced-motion: reduce)')
 const best=levels.map(()=>null)
 try{
   const saved=JSON.parse(localStorage.drift)
@@ -70,6 +72,7 @@ function setAim(a,p){
     result=advance(s,level)
     forecast.push([s.x,s.y])
   }while(result==='flight')
+  willWin=result==='win'
   request(slow?32:64)
   refine=setTimeout(()=>request((matchMedia('(pointer:coarse)').matches||innerWidth<960?256:1024)/(slow?2:1)),120)
 }
@@ -89,7 +92,7 @@ function resize(){
     canvas.height=Math.round(900*scale)
     canvas.getContext('2d').setTransform(scale,0,0,scale,pad*scale,0)
   }
-  sky($('#sky').getContext('2d'),level)
+  sky($('#sky').getContext('2d'),level,index)
   if(aiming())setAim(angle,power)
 }
 function stopIntro(){
@@ -110,6 +113,8 @@ function openLevel(i){
   index=i
   first=Math.floor(i/10)*10
   level=levels[i]
+  rings=belt(level)
+  ghosts=[]
   offset=0
   $('#delay').value=0
   $('#seconds').textContent='0 с'
@@ -130,8 +135,9 @@ function openLevel(i){
 }
 $('#delay').oninput=e=>{
   if(!aiming()||drag)return
+  stopIntro()
   offset=Number(e.target.value)
-  $('#seconds').textContent=format(offset/120)+' с'
+  $('#seconds').textContent=String(offset/120).replace('.',',')+' с'
   setAim(angle,power)
 }
 function fire(){
@@ -151,6 +157,7 @@ function panel(title,subtitle,buttons){
   $('#reward').hidden=phase!=='end'
   $('#replay').hidden=phase!=='end'
   dialog.classList.toggle('summary',phase==='end')
+  dialog.classList.toggle('victory',phase==='win')
   $('h2').textContent=title
   $('p').textContent=subtitle
   $('#actions').replaceChildren()
@@ -221,6 +228,8 @@ function tick(t){
   feedback(result)
   phase=result
   if(result==='win'){
+    winTime=t
+    ghosts=[]
     flash(level.goal,'#ffb54d',t,295,1150)
     const count=shot.mask.toString(2).split('1').length-1
     const wasComplete=complete(),wasPerfect=score()===maximum
@@ -243,6 +252,8 @@ function tick(t){
     else if(!complete())buttons.push(['Продолжить',()=>openLevel(first+chapterBest().indexOf(null))])
     panel(level.name+' пройден',count+' / 3 ★   ·   Рекорд '+best[index],buttons)
   }else{
+    ghosts.unshift(trail)
+    ghosts.length=Math.min(ghosts.length,2)
     missTime=t
     hint.textContent={out:'За пределами поля',collision:'Столкновение',timeout:'Время вышло'}[result]
   }
@@ -441,23 +452,58 @@ function frame(t){
     total+=elapsed
     if(++frames===30){slow=total>30*(innerWidth<960?36:21);frames=total=0}
   }
+  const near=phase==='flight'&&bodies(level,offset+shot.ticks).some(([x,y,r])=>Math.hypot(shot.x-x,shot.y-y)<r+35)
+  if(aiming()||phase==='flight')scoreFlight(first/10,shot?.mask||0,near)
   if(phase==='flight'){
-    const near=bodies(level,offset+shot.ticks).some(([x,y,r])=>Math.hypot(shot.x-x,shot.y-y)<r+35)
-    acc+=elapsed/1000*(near?.6:1)
+    const distance=Math.hypot(shot.x-level.goal[0],shot.y-level.goal[1])
+    const arrival=!reduced.matches&&willWin&&distance<105&&shot.ticks+32>=forecast.length-1
+    acc+=elapsed/1000*(arrival?.46:near?.6:1)
     while(acc>=dt&&phase==='flight'){acc-=dt;tick(t)}
   }else if(['out','collision','timeout'].includes(phase)&&t-missTime>=500)reset()
   c.clearRect(-120,0,1720,900)
-  drawField(c,level,offset+(shot?.ticks||0),t,first/10)
+  if(!reduced.matches)skyTime+=elapsed
+  const tickTime=offset+(shot?.ticks||0)
+  drawField(c,level,tickTime,skyTime,first/10)
+  rings(c,tickTime,skyTime,reduced.matches?null:shot,elapsed)
+  if(aiming()&&ghosts.length){
+    c.save()
+    c.setLineDash([5,9])
+    ghosts.forEach((g,i)=>line(g,0,g.length-1,2,i?'#bcacff45':'#bcacff88'))
+    c.restore()
+  }
   if(visible()){path(forecast,false);handle(t)}
   if(shot)path(trail,true)
   objects(c,level,shot?.mask||0,t)
   effects=effects.filter(e=>burst(c,e,t))
+  if(phase==='win'&&!reduced.matches){
+    const [gx,gy]=level.goal
+    const u=(t-winTime)/1250
+    if(u<1){
+      c.save()
+      c.globalCompositeOperation='lighter'
+      c.globalAlpha=(1-u)**2
+      c.translate(gx,gy)
+      for(let j=0;j<3;j++)circle(c,0,0,(1-(1-u)**3)*(240+55*j),'#ffd99388',2+j)
+      c.scale(1,.08)
+      const beam=c.createLinearGradient(-550,0,1600-gx,0)
+      const center=550/(2150-gx)
+      beam.addColorStop(0,'#ffe9a900')
+      beam.addColorStop(center,'#ffe9a9')
+      beam.addColorStop(1,'#ffe9a900')
+      for(let j=1;j<=9;j++){
+        c.globalAlpha=(1-u)**2*.36/j
+        c.fillStyle=beam
+        c.fillRect(-550,-42*j,2150-gx,84*j)
+      }
+      c.restore()
+    }
+  }
   const {x,y}=shot||{x:200,y:640}
   glow(c,x,y,33,'#8bdcff66')
   glow(c,x,y,14,'#dcfaffbb')
   circle(c,x,y,5,'white')
   if(phase==='collision')glow(c,x,y,60*(1-(t-missTime)/500),'#fff4ce')
 }
-if(debug)window.inspectDrift=()=>({phase,forecast,trail,shot,index,best,angle,power,offset})
+if(debug)window.inspectDrift=()=>({phase,forecast,trail,shot,index,best,angle,power,offset,ghosts})
 openLevel(Math.max(0,best.indexOf(null)))
 requestAnimationFrame(frame)

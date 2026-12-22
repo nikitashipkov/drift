@@ -1,6 +1,6 @@
 const AudioEngine=window.AudioContext||window.webkitAudioContext
 let audio,master
-const settings={sound:true,haptic:true}
+const settings={sound:true,music:true,haptic:true}
 try{
   const saved=JSON.parse(localStorage.driftFeedback)
   for(const name in settings)settings[name]=saved?.[name]!==false
@@ -62,20 +62,43 @@ document.addEventListener('visibilitychange',()=>{
 
 for(const name in settings){
   const button=document.getElementById(name)
-  button.hidden=name==='sound'?!AudioEngine:!navigator.vibrate||!matchMedia('(any-pointer:coarse)').matches
+  button.hidden=name!=='haptic'?!AudioEngine:!navigator.vibrate||!matchMedia('(any-pointer:coarse)').matches
   button.setAttribute('aria-pressed',String(settings[name]))
   button.onclick=()=>{
     settings[name]=!settings[name]
     button.setAttribute('aria-pressed',String(settings[name]))
     try{localStorage.driftFeedback=JSON.stringify(settings)}catch{}
     if(name==='sound'){
+      document.getElementById('music').disabled=!settings.sound
       if(settings.sound){unlock();bell(587)}
       else silence()
+    }else if(name==='music'){
+      if(settings.music&&settings.sound)bell(440,0,.07)
     }else if(settings.haptic)pulse(18)
     else navigator.vibrate?.(0)
   }
 }
 
+document.getElementById('music').disabled=!settings.sound
+
+// Follow the audio clock so a late frame never queues a backlog of notes.
+let nextNote=0,beat=0
+export function scoreFlight(chapter,mask,near){
+  if(!settings.music||!settings.sound||audio?.state!=='running'||audio.currentTime<nextNote)return
+  const root=[146.83,110,164.81,98,123.47][chapter]
+  const chord=[1,1.5,2,2.25,3,4]
+  const stars=(mask&1)+((mask>>1)&1)+((mask>>2)&1)
+  if(beat%8===0){
+    tone(root,.084,6,0,root*1.003,1.2)
+    tone(root*1.5,.049,5.7,0,root*1.497,1.5)
+  }
+  if(near||stars||beat%2===0){
+    const note=chord[(beat*5+chapter+stars)%chord.length]
+    tone(root*note*(near?.5:1),.035+.01*stars,2.3,0,root*note*(near?.51:1),.15)
+  }
+  nextNote=audio.currentTime+(near?.36:stars?.56:.78)
+  beat++
+}
 export function feedback(event,n){
   switch(event){
     case 'warp':

@@ -94,6 +94,41 @@ function mouth(c,x,y,entry,time){
   c.textAlign='center';c.font='15px Segoe UI, sans-serif'
   c.fillStyle=hue;c.fillText(entry?'ВХОД':'ВЫХОД',x,y+78)
 }
+// One inclined belt per system. Only the rendered dust reacts to a flyby.
+export function belt(level){
+  const i=level.planets.findIndex(p=>!p[4]||p[4]==='moon')
+  if(i<0)return ()=>{}
+  const dust=Array.from({length:640},(_,j)=>({
+    a:j*2.39996,r:1.47+.16*Math.sin(j*317)+(j%5===0?.34:0),kick:0
+  }))
+  const tilt=level.planets[i][1]>450?-.36:.36
+  const cos=Math.cos(tilt),sin=Math.sin(tilt)
+  return (c,tick,t,shot,elapsed)=>{
+    const [x,y,r]=bodies(level,tick)[i]
+    const dx=(shot?.x||0)-x,dy=(shot?.y||0)-y
+    const px=dx*cos+dy*sin,py=dy*cos-dx*sin
+    const near=shot&&dx*dx+dy*dy<r*r*6
+    c.save()
+    c.translate(x,y);c.rotate(tilt)
+    c.fillStyle='#b8e4ff'
+    const decay=Math.exp(-elapsed/460)
+    for(const grain of dust){
+      const a=grain.a+t*.00032/grain.r
+      const u=Math.cos(a)*r*grain.r,v=Math.sin(a)*r*grain.r*.31
+      grain.kick*=decay
+      if(near){
+        const distance=(px-u)**2+(py-v)**2
+        if(distance<3600)grain.kick=Math.max(grain.kick,1-distance/3600)
+      }
+      const X=u*(1+grain.kick*.38),Y=v+grain.kick*42*Math.sin(grain.a*7)
+      if(Y<0&&X*X+Y*Y<r*r)continue
+      const size=1.2+.65*Math.cos(grain.a*17)+grain.kick
+      c.globalAlpha=Math.min(1,.2+size*.19+grain.kick)
+      c.fillRect(X,Y,size,size)
+    }
+    c.restore()
+  }
+}
 export function drawField(c,level,tick,t,chapter){
   const accent=chapters[chapter][1]
   c.save()
@@ -101,7 +136,9 @@ export function drawField(c,level,tick,t,chapter){
   for(let i=1;i<=180;i++){
     c.globalAlpha=.22+.17*Math.sin(i+t*.0015)
     const z=1+i%3
-    c.fillRect((i*457+t*.001*z)%1600,(i*743.3+t*.0004*z)%900,z*.61,z*.61)
+    const x=(i*457+t*.003*z)%1600,y=(i*743.3+t*.001*z)%900
+    c.fillRect(x,y,z*.61,z*.61)
+    if(i%17===0)glow(c,x,y,12+z,accent+'99')
   }
   c.restore()
   if(level.gate){

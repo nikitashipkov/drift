@@ -67,10 +67,33 @@ export function planet(c,[x,y,r],index){
   circle(c,x,y,r,edge,1.5)
   c.restore()
 }
-export function sky(c,level){
-  seed=775
+// Bake the billows at low resolution. The fine dust is drawn separately.
+function nebula(c,index){
+  const layer=document.createElement('canvas')
+  layer.width=448
+  layer.height=252
+  const ctx=layer.getContext('2d'),image=ctx.createImageData(448,252)
+  seed=9087+index
+  const grid=Float32Array.from({length:512*512},random)
+  const tint=[[48,136,208],[156,82,233],[51,178,159],[222,108,52],[222,82,168]][Math.floor(index/10)]
+  for(let y=0;y<252;y++)for(let x=0;x<448;x++){
+    const u=x/448,v=y/252,k=(y*448+x)*4
+    let f=0
+    for(let s=4;s<=256;s*=2)f+=(noise(grid,u*s,v*s*.6)-.5)/Math.sqrt(s)
+    const d=v-.5-(u-.5)*(index%2?-.88:.88)-f*.8
+    const band=Math.exp(-d*d*30)*(.4+Math.abs(f)*3)
+    const edge=Math.min(1,u*10,(1-u)*10,v*10,(1-v)*10)
+    for(let j=0;j<3;j++)image.data[k+j]=mix(tint[j],[57,82,208][j],u)
+    image.data[k+3]=edge*band*(16+37*Math.exp(-Math.abs(f-.08)*30))
+  }
+  ctx.putImageData(image,0,0)
+  c.drawImage(layer,0,0,1600,900)
+}
+export function sky(c,level,index){
   c.fillStyle='#030611'
   c.fillRect(0,0,1600,900)
+  nebula(c,index)
+  seed=775
   for(let i=0;i<31000;i++){
     const b=i%2,x=random()*970+800*b
     const y=(b?1260-x*.32:410-x*.72)+(random()+random()+random()-1.5)*110

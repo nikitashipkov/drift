@@ -38,6 +38,14 @@ button:active{transform:scale(.95)}
 aside{display:none}
 dialog{text-align:center;background:#060e1af5;color:white;border:1px solid #273952;border-radius:22px;padding:24px;max-width:96vw}
 dialog::backdrop{background:#01041288}
+@media(prefers-reduced-motion:no-preference){
+ .victory[open],.victory[open]::backdrop{animation:arrival .76s ease-out}
+ @keyframes arrival{0%,45%{opacity:0}100%{opacity:1}}
+}
+@media(max-width:410px){
+ #settings #options button{padding:0 6px;font-size:12px;letter-spacing:0}
+ #settings #options{gap:4px}
+}
 h2{font-weight:300;letter-spacing:.18em;margin:0}
 p{color:#ffcb61;letter-spacing:.14em}
 #actions{flex-wrap:wrap}
@@ -86,6 +94,7 @@ section{top:40%}footer{top:65%;bottom:auto}aside{display:block;top:88%;font-size
 #options{justify-content:center;gap:8px;margin-top:12px}
 #options button::before{content:'';display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:8px;background:#546379}
 #options [aria-pressed=true]::before{background:#51e2ff;box-shadow:0 0 8px #51e2ff}
+#options button:disabled{opacity:.42;cursor:default}
 @media(max-height:430px) and (min-width:680px){
  #settings{width:min(800px,96vw)}
  #choices{grid-template-columns:repeat(5,minmax(0,1fr))}
@@ -182,7 +191,7 @@ section{top:40%}footer{top:65%;bottom:auto}aside{display:block;top:88%;font-size
 #choices span{position:absolute;top:calc(100% + 6px);white-space:nowrap;color:#c0cfea;font-size:clamp(10px,1.3vw,13px);text-shadow:0 0 5px #000}
 #choices .won span{color:#ffcf61;letter-spacing:.1em}
 #mapHint{text-align:center;color:#b9c9df;font-size:13px;line-height:1.45}
-#timing:not([hidden]){display:flex;position:absolute;bottom:9%;right:max(3%,env(safe-area-inset-right));align-items:center;gap:10px;font-size:14px;color:var(--accent)}
+#timing:not([hidden]){display:flex;position:absolute;bottom:max(9%,calc(50px + max(3%,env(safe-area-inset-bottom))));right:max(3%,env(safe-area-inset-right));align-items:center;gap:10px;font-size:14px;color:var(--accent)}
 #delay{touch-action:none;width:clamp(115px,16vw,250px);height:44px;accent-color:var(--accent)}
 #seconds{width:5em;font-variant-numeric:tabular-nums}
 #lesson{position:absolute;top:13%;width:100%;font-size:clamp(11px,1vw,15px);text-align:center;letter-spacing:.08em;color:var(--accent);text-shadow:0 1px 5px #030611;pointer-events:none}
