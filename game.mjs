@@ -9,8 +9,15 @@ const dialog=$('dialog'), hint=$('#hint')
 const worker=new Worker('./fan.mjs',{type:'module'})
 let index=0,level,phase,angle,power,drag,shot,forecast,trail,acc=0,last=0
 let activeIndex,version=0,busy=false,pending,refine,slow=false,frames=0,total=0
-let best=[null,null,null],intro=true,started=performance.now(),missTime
-try{best=JSON.parse(localStorage.drift)||best}catch{}
+let intro=true,started=performance.now(),missTime
+const best=levels.map(()=>null)
+try{
+  const saved=JSON.parse(localStorage.drift)
+  best.forEach((_,i)=>{
+    if([0,1,2,3].includes(saved?.[i]))best[i]=saved[i]
+  })
+}catch{}
+const number=i=>String(i+1).padStart(2,'0')
 const format=n=>n.toFixed(1).replace(/\.0$/,'').replace('.',',').replace('-','−')
 const aiming=()=>phase==='aim'
 const visible=()=>aiming()&&power>0
@@ -86,7 +93,7 @@ function reset(){
 function openLevel(i){
   index=i
   level=levels[i]
-  $('#level').textContent='0'+(i+1)+'   /   '+level.name
+  $('#level').textContent=number(i)+'   /   '+level.name
   angle=-23*degree
   power=58
   phase='loading'
@@ -105,6 +112,7 @@ function fire(){
   acc=0
 }
 function panel(title,subtitle,buttons){
+  dialog.classList.toggle('summary',phase==='end')
   $('h2').textContent=title
   $('p').textContent=subtitle
   $('#actions').replaceChildren()
@@ -119,7 +127,7 @@ function panel(title,subtitle,buttons){
 }
 function finish(){
   phase='end'
-  panel('Серия завершена',best.reduce((a,b)=>a+b,0)+' / 9 ★',levels.map((l,i)=>[l.name+' · '+best[i]+' ★',()=>openLevel(i)]))
+  panel('Серия завершена',best.reduce((a,b)=>a+b,0)+' / '+(levels.length*3)+' ★',levels.map((l,i)=>[number(i)+'  '+l.name+' · '+best[i]+' ★',()=>openLevel(i)]))
 }
 function tick(t){
   const before=shot.mask,result=advance(shot,level)
@@ -131,7 +139,10 @@ function tick(t){
     const count=shot.mask.toString(2).split('1').length-1
     best[index]=Math.max(best[index]??0,count)
     try{localStorage.drift=JSON.stringify(best)}catch{}
-    panel(level.name+' пройден',count+' / 3 ★   ·   Рекорд '+best[index],[['Повтор',reset],...(index<2&&best.every(v=>v!==null)?[['Итог',finish]]:[]),index===2?['Итог',finish]:['Дальше',()=>openLevel(index+1)]])
+    const buttons=[['Повтор',reset]]
+    if(best.every(v=>v!==null))buttons.push(['Итог',finish])
+    if(index<levels.length-1)buttons.push(['Дальше',()=>openLevel(index+1)])
+    panel(level.name+' пройден',count+' / 3 ★   ·   Рекорд '+best[index],buttons)
   }else{
     missTime=t
     hint.textContent={out:'За пределами поля',collision:'Столкновение',timeout:'Время вышло'}[result]
@@ -285,5 +296,5 @@ function frame(t){
   if(phase==='collision')glow(c,x,y,60*(1-(t-missTime)/500),'#fff4ce')
 }
 if(debug)window.inspectDrift=()=>({phase,forecast,trail,shot,index,best,angle,power})
-openLevel(0)
+openLevel(Math.max(0,best.indexOf(null)))
 requestAnimationFrame(frame)

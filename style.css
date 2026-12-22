@@ -54,3 +54,14 @@ section{top:40%}footer{top:65%;bottom:auto}aside{display:block;top:88%;font-size
 @media(max-width:670px) and (orientation:landscape){
 #bar{width:24vw}.meters{font-size:11px;letter-spacing:.1em}
 }
+.summary{width:min(480px,96vw);padding:clamp(12px,3vw,24px)}
+.summary #actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+.summary button{font-size:clamp(11px,3.2vw,14px);padding:0 3px;letter-spacing:0}
+@media(max-height:430px) and (orientation:landscape){
+  .summary{width:min(760px,96vw);padding:12px}
+  .summary #actions{grid-template-columns:repeat(5,minmax(0,1fr))}
+  .summary button{font-size:clamp(10px,1.7vw,14px)}
+}
+@media(max-width:480px){
+  small{letter-spacing:.23em}
+}

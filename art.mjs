@@ -21,8 +21,16 @@ function noise(grid,x,y){
   const i=Math.floor(x)+512*Math.floor(y)
   return mix(mix(grid[i],grid[i+1],x%1),mix(grid[i+512],grid[i+513],x%1),y%1)
 }
-function planet(c,[x,y,r],warm){
-  const color=warm?'#F07A40':'#51E2FF'
+const palettes=[
+  ['#51E2FF',40,270,305],
+  ['#F07A40',320,115,45],
+  ['#AB89FF',168,108,320],
+  ['#55EBC0',55,297,199],
+  ['#FF739B',315,80,144]
+]
+function planet(c,[x,y,r],index){
+  const [color,red,green,blue]=palettes[index]
+  const warm=index===1
   c.setLineDash([1.5,6])
   circle(c,x,y,r+(warm?56:36),'#ced9eeab',1.1)
   c.setLineDash([])
@@ -40,15 +48,15 @@ function planet(c,[x,y,r],warm){
     const sun=Math.max(0,-.66*u-.75*v-.49*z)
     const rim=Math.exp(-70*(1-q))
     const light=Math.pow(sun,2.1)*(.8+.46*rock+random()*.27)+rim*(.04+sun)
-    data[k]=2+light*(warm?320:40)+rim*sun*158
-    data[k+1]=4+light*(warm?115:270)+rim*sun*102
-    data[k+2]=11+light*(warm?45:305)+rim*sun*95
+    data[k]=2+light*red+rim*sun*158
+    data[k+1]=4+light*green+rim*sun*102
+    data[k+2]=11+light*blue+rim*sun*95
     data[k+3]=255
   }
   ctx.putImageData(pixels,0,0)
   c.drawImage(disk,x-r,y-r,2*r,2*r)
   const edge=c.createLinearGradient(x-r*.72,y-r*.72,x+r*.6,y+r*.6)
-  edge.addColorStop(0,warm?'#ffebac':'#c6ffff')
+  edge.addColorStop(0,warm?'#ffebac':index===0?'#c6ffff':'#fff4ff')
   edge.addColorStop(.22,color+'aa')
   edge.addColorStop(.55,color+'18')
   edge.addColorStop(1,color+'0b')

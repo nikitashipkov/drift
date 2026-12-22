@@ -1,6 +1,7 @@
 const {chromium}=require('playwright')
 const assert=require('node:assert/strict')
 ;(async()=>{
+ const {shots}=await import('./shots.mjs')
  const b=await chromium.launch({channel:'chrome'})
  console.log(b.version())
  try{
@@ -90,7 +91,14 @@ const assert=require('node:assert/strict')
  await wait('flight')
  await key('r')
  assert.equal((await state()).shot,null)
- for(const [i,a,ticks] of [[0,-15,416],[1,-44,401],[2,-41.5,361]]){
+ for(const [i,[a,power,ticks]] of shots.entries()){
+   if(i===3){
+     await p.evaluate(()=>{localStorage.drift=JSON.stringify([3,3,3])})
+     await p.reload()
+     await wait('aim')
+     assert.equal((await state()).index,3)
+     assert.equal((await state()).best[3],null)
+   }
    if(i===1&&!touch){
      await aim(0,68)
      await wait('collision')
@@ -116,17 +124,17 @@ const assert=require('node:assert/strict')
      }))
      console.log('fps',touch,fps)
    }
-   await aim(a,68)
+   await aim(a,power)
    await wait('win')
    const s=await state()
    assert.equal(s.shot.ticks,ticks)
    assert.equal(s.shot.mask,7)
    assert.deepEqual(s.forecast,s.trail)
    console.log(i,ticks,'OK')
-   await click(i===2?'Итог':'Дальше')
+   await click(i===shots.length-1?'Итог':'Дальше')
  }
  await wait('end')
- assert.match(await p.locator('dialog p').textContent(),/9 \/ 9/)
+ assert.match(await p.locator('dialog p').textContent(),/30 \/ 30/)
  await p.getByText(/Slingshot ·/).click()
  await aim(-41.5,68)
  await key('r')
@@ -141,7 +149,7 @@ const assert=require('node:assert/strict')
  }
  await p.reload()
  await wait('aim')
- assert.deepEqual((await state()).best,[3,3,3])
+ assert.deepEqual((await state()).best,shots.map(()=>3))
  if(!touch){
    await p.goto(url)
    for(const a of [-15,-44]){

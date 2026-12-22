@@ -7,10 +7,25 @@ function run(level,deg,v=340){
   do {result=advance(s,level)} while(result==='flight' && s.ticks<1201)
   return [result,s.mask,s.ticks]
 }
-for(const [i,d] of [-15,-44,-41.5].entries()){
-  const result=run(levels[i],d)
-  console.log(levels[i].name,d,result)
-  assert.deepEqual(result.slice(0,2),['win',7])
+import {shots} from './shots.mjs'
+assert.equal(levels.length,10)
+assert.equal(shots.length,levels.length)
+let previous=Infinity
+for(const [i,[a,p,ticks]] of shots.entries()){
+  const level=levels[i]
+  assert.deepEqual(run(level,a,p*5),['win',7,ticks])
+  if(i<2)continue
+  let perfect=0,wins=0
+  for(let x=-10;x<=10;x++)for(let y=-8;y<=8;y++){
+    const [result,mask]=run(level,a+x*.2,(p+y*.5)*5)
+    if(result==='win'){
+      wins++
+      if(mask===7)perfect++
+    }
+  }
+  console.log(level.name,{ticks,wins,perfect})
+  assert.ok(perfect<previous && perfect>0)
+  previous=perfect
 }
 assert.equal(run(levels[1],0)[0],'collision')
 assert.equal(run(levels[0],90)[0],'out')
