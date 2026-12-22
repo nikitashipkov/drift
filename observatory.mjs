@@ -1,6 +1,7 @@
 import {step,dt} from './physics.mjs'
 import {planet,glow,circle} from './art.mjs'
 import {ambience,silence} from './feedback.mjs'
+import {solarSystem} from './solar.mjs'
 
 const $=id=>document.getElementById(id)
 const debug=new URLSearchParams(location.search).get('debug')==='1'
@@ -13,8 +14,12 @@ const scenes=[
   ['Chaos',[[-265,67,61,24000000],[48,-127,50,17500000],[335,116,69,25000000]],1,3],
   ['Galaxy',[[0,0,33,24100000]],.69,4],
   ['Infinity',[[-245,0,57,18500000],[245,0,57,18500000]],1,0],
-  ['Supernova',[[0,0,28,1500000]],1,2]
+  ['Supernova',[[0,0,28,1500000]],1,2],
+  ['Solar System',[[0,0,48,1150000]],.52,0]
 ]
+const order=[0,1,7,2,3,4,5,6]
+let solar,position
+const defaultHint=$('obsHint').textContent
 const colors=[
   ['#2d90eb','#51e2ff','#afffff','#898aff'],
   ['#ff7848','#ffc276','#50dfff','#5882ff'],
@@ -88,6 +93,9 @@ function spawn(s,i){
   const group=i%4,body=world[0],a=rand()*tau
   s.life=6+rand()*12
   switch(scene){
+    case 7:
+      orbit(s,body,321+(rand()+rand()-1)*29,a,1+(rand()-.5)*.032)
+      break
     case 0:
       orbit(s,body,[254,339,415,515][group]+(rand()+rand()-1)*[38,66,21,81][group],a,1+(rand()-.5)*.045)
       break
@@ -169,13 +177,13 @@ function paint(){
   for(let k=0;k<4;k++){
     ink.strokeStyle=palette[k]
     ink.lineWidth=1.1
-    const exposure=[1,1,1,.24,.68,.5,1][scene]
+    const exposure=[1,1,1,.24,.68,.5,1,.53][scene]
     ink.globalAlpha=Math.min(.74,.48*Math.sqrt(8000/count))*exposure
     ink.beginPath()
     for(let i=k;i<count;i+=4){
       const s=particles[i]
       ink.moveTo(s.px,s.py*projection)
-      ink.lineTo(s.x+.28,s.y*projection+.18)
+      ink.lineTo(s.x+(solar?1.1:.28),s.y*projection+.18)
       s.px=s.x;s.py=s.y
     }
     ink.stroke()
@@ -186,7 +194,9 @@ function paint(){
 function cores(){
   clear(top)
   const light=colors[theme][2]
+  solar?.draw(top,projection,tilt+(tall?Math.PI/2:0),scale,light,clock,!immersive)
   world.forEach(([x,v,r],i)=>{
+    if(solar&&i===0)return
     const y=v*projection
     if(i===extra){
       glow(top,x,y,98,light+'bb')
@@ -212,19 +222,23 @@ function cores(){
   })
 }
 function release(){
+  if(drag&&solar)solar.release()
   if(extra>=0)world.splice(extra,1)
   extra=-1
   drag=null
 }
 function switchScene(i){
   release()
-  scene=(i+limit)%limit
+  position=(i+limit)%limit
+  scene=order[position]
   const [,bodies,ratio,palette]=scenes[scene]
   world=bodies.map(b=>b.slice())
   projection=ratio
-  tilt=[-.26,-.32,-.17,0,-.32,-.22,0][scene]
+  tilt=[-.26,-.32,-.17,0,-.32,-.22,0,-.12][scene]
+  solar=scene===7?solarSystem(world,orbit):null
+  $('obsHint').textContent=solar?'Перетащи планету на новую орбиту · Масштаб условный':defaultHint
   theme=palette
-  $('scene').value=scene
+  $('scene').value=position
   $('gravity').value=100
   $('force').textContent='100%'
   clock=sceneTime=acc=beat=cost=frames=0
@@ -232,6 +246,7 @@ function switchScene(i){
   particles=[]
   count=matchMedia('(pointer:coarse)').matches?5000:10000
   if(scene===6)count*=2
+  if(solar)count=1600
   fill(count)
   resize()
   sync()
@@ -252,12 +267,12 @@ function frame(t){
   if(width!==innerWidth||height!==innerHeight)resize()
   sceneTime+=elapsed
   if(debug)root.dataset.particles=count
-  if(auto&&sceneTime>=24&&!drag){switchScene(scene+1);return}
+  if(auto&&sceneTime>=24&&!drag){switchScene(position+1);return}
   if(sceneTime>=beat*4.8)ambience(scene,beat++)
   $('obsHint').style.opacity=sceneTime>5?0:1
   acc+=elapsed*speeds[speed]
   cost+=elapsed
-  if(++frames===60){
+  if(!solar&&++frames===60){
     const mobile=matchMedia('(pointer:coarse)').matches
     const max=mobile?12000:50000
     if(cost>(mobile?2.12:1.18))count=Math.max(5000,Math.floor(count*.78))
@@ -271,6 +286,7 @@ function frame(t){
   const ticks=Math.floor(acc/dt)
   acc-=ticks*dt
   clock+=ticks*dt
+  solar?.advance(ticks)
   if(scene===6&&clock>=3.65){
     clock=0
     for(let i=0;i<count;i++)spawn(particles[i],i)
@@ -281,7 +297,7 @@ function frame(t){
     for(let j=0;j<ticks;j++)integrate(s,i)
   }
   ink.globalCompositeOperation='destination-out'
-  ink.fillStyle='rgba(0,0,0,'+(1-Math.exp(-ticks*dt*[7,7,7,4.2,22,4.2,7][scene]))+')'
+  ink.fillStyle='rgba(0,0,0,'+(1-Math.exp(-ticks*dt*[7,7,7,4.2,22,4.2,7,34][scene]))+')'
   ink.fillRect(-2400,-2400,4800,4800)
   paint()
   cores()
@@ -292,12 +308,14 @@ field.onpointerdown=e=>{
   const [x,y]=point(e)
   const hit=world.findIndex(([u,v,r])=>Math.hypot(x-u,(y-v)*projection)<=Math.max(r,23/scale))
   drag={id:e.pointerId,x:e.clientX,y:e.clientY,hit,t:performance.now()}
-  if(hit<0)extra=world.push([x,y,9,18000000*$('gravity').value/100])-1
+  if(solar?.grab(x,y,projection,scale))drag.planet=true
+  else if(hit<0)extra=world.push([x,y,9,(solar?180000:18000000)*$('gravity').value/100])-1
 }
 field.onpointermove=e=>{
   if(e.pointerId!==drag?.id)return
   const body=world[drag.hit<0?extra:drag.hit]
   const [x,y]=point(e)
+  if(drag.planet)return solar.move(x,y)
   body[0]=x;body[1]=y
 }
 field.onpointerup=e=>{
@@ -308,17 +326,18 @@ field.onpointerup=e=>{
 field.onpointercancel=field.onlostpointercapture=e=>{if(e.pointerId===drag?.id)release()}
 addEventListener('blur',release)
 document.addEventListener('visibilitychange',()=>{previous=0;release()})
-$('prev').onclick=()=>switchScene(scene-1)
-$('next').onclick=()=>switchScene(scene+1)
+$('prev').onclick=()=>switchScene(position-1)
+$('next').onclick=()=>switchScene(position+1)
 $('scene').onchange=e=>switchScene(Number(e.target.value))
 $('gravity').oninput=e=>{
   $('force').textContent=e.target.value+'%'
-  world.forEach((b,i)=>b[3]=(scenes[scene][1][i]?.[3]??18000000)*e.target.value/100)
+  world.forEach((b,i)=>b[3]=(scenes[scene][1][i]?.[3]??(solar?180000:18000000))*e.target.value/100)
+  solar?.predict()
 }
 $('palette').onclick=()=>{theme=(theme+1)%colors.length;sync();clear(ink)}
 $('pace').onclick=()=>{speed=(speed+1)%speeds.length;sync()}
 $('cycle').onclick=()=>{auto=!auto;sceneTime=0;beat=1;sync()}
-$('restart').onclick=()=>switchScene(scene)
+$('restart').onclick=()=>switchScene(position)
 for(const event of ['fullscreenchange','webkitfullscreenchange']){
   document.addEventListener(event,()=>{
     if(!document.fullscreenElement&&!document.webkitFullscreenElement){
@@ -364,9 +383,10 @@ addEventListener('keydown',e=>{
 export function observatory({completed,perfect},onExit){
   exit=onExit
   const visible=perfect?scenes.length:scenes.length-1
-  limit=completed?visible:2
+  limit=completed?visible:3
   root.hidden=false
-  $('scene').replaceChildren(...scenes.slice(0,visible).map(([name],i)=>{
+  $('scene').replaceChildren(...order.slice(0,visible).map((id,i)=>{
+    const name=scenes[id][0]
     const option=new Option(name+(i>=limit?' · после всех 10 уровней':''),i)
     option.disabled=i>=limit
     return option

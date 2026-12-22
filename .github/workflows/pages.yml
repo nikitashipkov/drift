@@ -21,7 +21,7 @@ jobs:
       - name: Prepare game files
         run: |
           mkdir _site
-          cp index.html style.css game.mjs observatory.mjs feedback.mjs finale.mjs art.mjs fan.mjs physics.mjs levels.mjs _site/
+          cp index.html style.css game.mjs observatory.mjs solar.mjs feedback.mjs finale.mjs art.mjs fan.mjs physics.mjs levels.mjs _site/
       - uses: actions/upload-pages-artifact@v3
         with:
           path: _site
