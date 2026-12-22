@@ -65,3 +65,11 @@ section{top:40%}footer{top:65%;bottom:auto}aside{display:block;top:88%;font-size
 @media(max-width:480px){
   small{letter-spacing:.23em}
 }
+#watch{position:absolute;bottom:max(3%,env(safe-area-inset-bottom));right:max(3%,env(safe-area-inset-right));z-index:2}
+#replay{margin-top:16px;color:#7feaff}
+#cinema{position:fixed;inset:0;z-index:3;--light:#89eaff}
+#cinema.gold{--light:#ffd288}
+#credits{position:absolute;text-align:center;top:50%;width:100%;font-size:clamp(13px,2.1vmin,22px);letter-spacing:.08em;color:#dce4f7}
+#brand{font-size:clamp(36px,8vmin,100px);letter-spacing:.62em;padding-left:.62em;line-height:1.2;color:var(--light);text-shadow:0 0 32px var(--light);margin-bottom:2vh}
+#credits strong{display:block;color:var(--light);margin-top:3vh;font-weight:400;font-size:1.3em;letter-spacing:.2em}
+@media(max-height:460px){#replay{margin-top:6px}.summary p{margin:6px}}

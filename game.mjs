@@ -1,3 +1,4 @@
+import {createFinale} from './finale.mjs'
 import {launch,advance,dt} from './physics.mjs'
 import {levels} from './levels.mjs'
 import {sky,objects,threadLayer,circle,glow} from './art.mjs'
@@ -17,6 +18,14 @@ try{
     if([0,1,2,3].includes(saved?.[i]))best[i]=saved[i]
   })
 }catch{}
+let records=levels.map(()=>null)
+try{
+  const saved=JSON.parse(localStorage.driftFlights)
+  if(Array.isArray(saved))records=records.map((_,i)=>saved[i]??null)
+}catch{}
+const complete=()=>best.every(n=>n!==null)
+const score=()=>best.reduce((a,b)=>a+b,0)
+const maximum=levels.length*3
 const number=i=>String(i+1).padStart(2,'0')
 const format=n=>n.toFixed(1).replace(/\.0$/,'').replace('.',',').replace('-','−')
 const aiming=()=>phase==='aim'
@@ -67,7 +76,7 @@ function resize(){
   const {left,width}=$('section').getBoundingClientRect()
   handleRoom=188+left*1600/width
   const scale=width/1600*Math.min(2,devicePixelRatio)
-  for(const canvas of document.querySelectorAll('canvas')){
+  for(const canvas of document.querySelectorAll('section canvas')){
     const pad=canvas===c.canvas?120:0
     canvas.style.left=-pad/16+'%'
     canvas.style.width=100+pad/16+'%'
@@ -112,6 +121,7 @@ function fire(){
   acc=0
 }
 function panel(title,subtitle,buttons){
+  $('#replay').hidden=phase!=='end'
   dialog.classList.toggle('summary',phase==='end')
   $('h2').textContent=title
   $('p').textContent=subtitle
@@ -125,9 +135,38 @@ function panel(title,subtitle,buttons){
   $('#actions').lastChild.className='primary'
   dialog.showModal()
 }
+const cinema=$('#cinema')
+let drawFinale,filmTime
+function playFinale(){
+  if(!complete()||drag)return
+  stopIntro()
+  dialog.close()
+  const box=$('section').getBoundingClientRect()
+  const [x,y]=level.goal
+  const origin=phase==='win'?[(box.x+x*box.width/1600)/innerWidth,(box.y+y*box.height/900)/innerHeight]:[.5,.5]
+  phase='finale'
+  clearTimeout(refine)
+  $('#fan').hidden=true
+  cinema.hidden=false
+  $('main').inert=true
+  $('#credits').style.opacity=0
+  cinema.classList.toggle('gold',score()===maximum)
+  $('#credits strong').textContent=score()+' / '+maximum+' ★'
+  drawFinale=createFinale($('#cinema canvas'),best,records,origin)
+  filmTime=0
+  last=0
+  drawFinale(0)
+}
+$('#replay').onclick=playFinale
+$('#watch').onclick=playFinale
+$('#watch').hidden=!complete()
 function finish(){
+  $('main').inert=false
+  $('main').style.opacity=''
+  cinema.hidden=true
+  drawFinale=null
   phase='end'
-  panel('Серия завершена',best.reduce((a,b)=>a+b,0)+' / '+(levels.length*3)+' ★',levels.map((l,i)=>[number(i)+'  '+l.name+' · '+best[i]+' ★',()=>openLevel(i)]))
+  panel(score()===maximum?'Сверхновая':'Первый свет',score()+' / '+maximum+' ★',levels.map((l,i)=>[number(i)+'  '+l.name+' · '+best[i]+' ★',()=>openLevel(i)]))
 }
 function tick(t){
   const before=shot.mask,result=advance(shot,level)
@@ -137,10 +176,22 @@ function tick(t){
   phase=result
   if(result==='win'){
     const count=shot.mask.toString(2).split('1').length-1
-    best[index]=Math.max(best[index]??0,count)
-    try{localStorage.drift=JSON.stringify(best)}catch{}
+    const wasPerfect=score()===maximum
+    if(count>=(best[index]??0)){
+      best[index]=count
+      records[index]=[angle,power]
+      try{
+        localStorage.drift=JSON.stringify(best)
+        localStorage.driftFlights=JSON.stringify(records)
+      }catch{}
+    }
+    $('#watch').hidden=!complete()
+    if(complete()&&(index===levels.length-1||(!wasPerfect&&score()===maximum))){
+      playFinale()
+      return
+    }
     const buttons=[['Повтор',reset]]
-    if(best.every(v=>v!==null))buttons.push(['Итог',finish])
+    if(complete())buttons.push(['Итог',finish])
     if(index<levels.length-1)buttons.push(['Дальше',()=>openLevel(index+1)])
     panel(level.name+' пройден',count+' / 3 ★   ·   Рекорд '+best[index],buttons)
   }else{
@@ -190,9 +241,16 @@ document.addEventListener('webkitfullscreenchange',syncScreen)
 syncScreen()
 dialog.oncancel=e=>e.preventDefault()
 onkeydown=e=>{
+  if(phase==='finale'){
+    if(['Escape','Space'].includes(e.code)){
+      e.preventDefault()
+      if(!e.repeat)finish()
+    }
+    return
+  }
+  if(e.target.closest?.('button')&&e.code==='Space')return
   if(e.ctrlKey||e.altKey||e.metaKey||!['Space','KeyR','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code))return
 
-  if(e.target===full&&e.code==='Space')return
   if(dialog.open&&e.code!=='KeyR')return
   e.preventDefault()
   key(e.code)
@@ -271,12 +329,21 @@ function frame(t){
   if(document.hidden)return
   const elapsed=last?Math.max(0,t-last):0
   last=t
+  if(phase==='finale'){
+    filmTime+=elapsed/1000
+    drawFinale(filmTime)
+    $('main').style.opacity=Math.max(0,1-filmTime/1.5)
+    $('#credits').style.opacity=Math.max(0,Math.min(1,filmTime-9.6))
+    if(filmTime>=14)finish()
+    return
+  }
   if(intro){
     const progress=Math.min(1,(t-started)/3400)
     const a=degree*(-23+2*Math.sin(progress*Math.PI*2))
     if(Math.abs(angle-a)>.08*degree||progress===1)setAim(a,58)
     if(progress===1)stopIntro()
   }
+  $('#watch').hidden=!complete()||!aiming()
   if(aiming()&&elapsed){
     total+=elapsed
     if(++frames===30){slow=total>30*(innerWidth<960?36:21);frames=total=0}
