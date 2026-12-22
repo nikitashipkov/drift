@@ -26,11 +26,28 @@
 <canvas></canvas>
 <div id="credits"><div id="brand">DRIFT</div><strong></strong></div>
 </div>
-<dialog><h2></h2><p></p><div id="actions"></div><button id="replay" hidden>Посмотреть финал</button></dialog>
+<dialog><h2></h2><p></p><div id="actions"></div><button id="reward" class="unlock" hidden>Обсерватория открыта</button><button id="replay" hidden>Посмотреть финал</button></dialog>
 <dialog id="settings" aria-labelledby="menuTitle">
 <div class="menuBar"><h2 id="menuTitle">Уровни</h2><button id="close" aria-label="Закрыть меню">×</button></div>
 <div id="choices"></div>
+<button id="explore" class="unlock" hidden>Обсерватория</button>
 <div id="options"><button id="sound">Звук</button><button id="haptic">Вибрация</button></div>
 </dialog>
+<div id="observatory" hidden>
+<canvas id="space"></canvas><canvas id="streams"></canvas><canvas id="cores" aria-label="Перетаскивайте планеты или удерживайте поле для притяжения"></canvas>
+<div class="obsTop">
+<button id="leave">‹ Назад</button><span>DRIFT <b>/</b> ОБСЕРВАТОРИЯ</span>
+<button id="immerse" title="На весь экран без интерфейса" aria-label="На весь экран без интерфейса"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M3 9V3H9 M15 3H21V9 M21 15V21H15 M9 21H3V15"/></svg></button>
+</div>
+<div class="obsBottom">
+<div id="obsHint">Двигай планеты или удерживай поле для притяжения</div>
+<div class="sceneNav"><button id="prev" aria-label="Предыдущая сцена">‹</button><select id="scene" aria-label="Сцена"></select><button id="next" aria-label="Следующая сцена">›</button></div>
+<div class="obsControls">
+<label>Тяготение <input type="range" min="20" max="220" step="5" value="100" id="gravity"><output id="force">100%</output></label>
+<button id="pace" title="Скорость времени">1×</button>
+<button id="palette" title="Сменить палитру" aria-label="Сменить палитру"><i></i></button>
+<button id="cycle" aria-pressed="false">Авто</button>
+<button id="restart" title="Начать сцену заново" aria-label="Начать сцену заново">↻</button>
+</div></div></div>
 <script type="module" src="./game.mjs"></script>
 </body></html>

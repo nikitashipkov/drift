@@ -28,7 +28,8 @@ const palettes=[
   ['#55EBC0',55,297,199],
   ['#FF739B',315,80,144]
 ]
-function planet(c,[x,y,r],index){
+export function planet(c,[x,y,r],index){
+  if(seed===undefined)seed=775
   const [color,red,green,blue]=palettes[index]
   const warm=index===1
   c.setLineDash([1.5,6])

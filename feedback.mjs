@@ -128,3 +128,10 @@ export function soundtrack(from,to,gold){
     notes.forEach((hz,i)=>bell(hz,i*.42,.13))
   }
 }
+
+export function ambience(scene,beat){
+  const root=[110,130.81,82.41,98,146.83,123.47,164.81][scene]
+  tone(root,.085,8,0,root*1.003,1.7)
+  tone(root*1.5,.052,7.8,0,root*1.497,2.1)
+  bell(root*[3,4,5,6,4,3][beat%6],1.2,.044)
+}

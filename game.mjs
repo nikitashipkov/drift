@@ -1,3 +1,4 @@
+import {observatory} from './observatory.mjs'
 import {feedback,soundtrack,silence} from './feedback.mjs'
 import {createFinale} from './finale.mjs'
 import {launch,advance,dt} from './physics.mjs'
@@ -123,6 +124,7 @@ function fire(){
   acc=0
 }
 function panel(title,subtitle,buttons){
+  $('#reward').hidden=phase!=='end'
   $('#replay').hidden=phase!=='end'
   dialog.classList.toggle('summary',phase==='end')
   $('h2').textContent=title
@@ -224,6 +226,7 @@ function showMenu(){
   if(drag||dialog.open||settings.open||phase==='finale')return
   stopIntro()
   silence()
+  $('#explore').hidden=!complete()
   $('#choices').replaceChildren(...levels.map((l,i)=>{
     const b=document.createElement('button')
     b.textContent=number(i)+'  '+l.name
@@ -239,6 +242,18 @@ function showMenu(){
   }))
   settings.showModal()
 }
+function explore(){
+  if(!complete())return
+  const source=dialog.open?dialog:settings
+  source.close()
+  $('main').inert=true
+  observatory(score()===maximum,()=>{
+    $('main').inert=false
+    last=0
+    source.showModal()
+  })
+}
+$('#reward').onclick=$('#explore').onclick=explore
 $('#menu').onclick=showMenu
 $('#close').onclick=()=>settings.close()
 settings.onclose=()=>{last=0;$('#menu').blur()}
@@ -272,7 +287,7 @@ document.addEventListener('webkitfullscreenchange',syncScreen)
 syncScreen()
 dialog.oncancel=e=>e.preventDefault()
 onkeydown=e=>{
-  if(settings.open)return
+  if(settings.open||!$('#observatory').hidden)return
   if(e.code==='Escape'&&!dialog.open&&phase!=='finale'&&!document.fullscreenElement){
     if(drag)cancel()
     else showMenu()
@@ -368,7 +383,7 @@ function handle(t){
 }
 function frame(t){
   requestAnimationFrame(frame)
-  if(document.hidden||settings.open)return
+  if(document.hidden||settings.open||!$('#observatory').hidden)return
   const elapsed=last?Math.max(0,t-last):0
   last=t
   if(phase==='finale'){
