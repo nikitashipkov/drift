@@ -8,6 +8,22 @@ header{top:3%;align-items:flex-start;font-size:clamp(20px,2vw,34px);letter-spaci
 small{display:block;font-size:.55em;letter-spacing:.42em;margin-top:.7em;text-transform:uppercase;white-space:pre}
 #score{display:flex;gap:1vw;color:#ffca48}
 svg{width:1em}
+.tools{display:flex;align-items:center;gap:1vw}
+#fullscreen{padding:0;font-size:21px}
+#fullscreen svg{vertical-align:middle}
+header,footer{left:max(3%,env(safe-area-inset-left));right:max(3%,env(safe-area-inset-right))}
+header{margin-top:env(safe-area-inset-top)}
+footer{margin-bottom:env(safe-area-inset-bottom)}
+/* Reserve 100 world units beyond the field plus a fingertip margin. */
+@media(any-pointer:coarse){
+  section{
+    --edge:calc(28px + env(safe-area-inset-left));
+    --field:min(calc((100vw - var(--edge) - env(safe-area-inset-right)) * 16 / 17),177.77778dvh);
+    width:var(--field);
+    left:max(calc((100% - var(--field)) / 2),calc(var(--edge) + var(--field) / 16));
+    transform:translateY(-50%);
+  }
+}
 footer{bottom:3%}
 nav,.meters,#actions{display:flex;gap:6px;align-items:center;justify-content:center}
 .meters{font-variant-numeric:tabular-nums;letter-spacing:.18em;gap:1.5vw;font-size:clamp(13px,1.1vw,20px)}

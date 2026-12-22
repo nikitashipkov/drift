@@ -5,7 +5,12 @@
 <link rel="stylesheet" href="./style.css">
 <body>
 <main>
-<header><div>DRIFT<small id="level"></small></div><div id="score"></div></header>
+<header><div>DRIFT<small id="level"></small></div>
+<div class="tools"><div id="score"></div>
+<button id="fullscreen" hidden aria-label="На весь экран">
+<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
+<path d="M3 9V3H9 M15 3H21V9 M21 15V21H15 M9 21H3V15"/>
+</svg></button></div></header>
 <section><canvas id="sky"></canvas><canvas id="fan"></canvas><canvas id="game"></canvas></section>
 <div id="hint" role="status">Потяни назад и отпусти</div>
 <footer>

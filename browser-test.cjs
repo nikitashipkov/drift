@@ -7,7 +7,7 @@ const assert=require('node:assert/strict')
  for(const touch of [false,true]){
  const p=await b.newPage({viewport:touch?{width:844,height:390}:{width:1440,height:900},hasTouch:touch, isMobile:touch,deviceScaleFactor:touch?2:1})
  p.on('pageerror',console.error)
- const url='http://127.0.0.1:8080/'
+ const url=process.env.DRIFT_URL||'http://127.0.0.1:8080/'
  await p.goto(url+'?debug=1')
  const state=()=>p.evaluate(()=>inspectDrift())
  const wait=phase=>p.waitForFunction(x=>inspectDrift().phase===x,phase,{timeout:13000})
@@ -28,6 +28,26 @@ const assert=require('node:assert/strict')
    }
  }
  await wait('aim')
+ async function fullPull(){
+   const {x,y,width:w}=await p.locator('section').boundingBox()
+   const start=x+200*w/1600, row=y+640*w/1600
+   const end=start-302*w/1600
+   assert.ok(end>=26)
+   assert.ok(x+w<=p.viewportSize().width+1)
+   await finger('Start',start,row)
+   await finger('Move',end,row)
+   await finger('End')
+   await wait('flight')
+   assert.equal((await state()).power,100)
+   await key('r')
+ }
+ await p.locator('#fullscreen').click()
+ await p.waitForFunction(()=>document.fullscreenElement!==null)
+ if(touch)await fullPull()
+ await p.locator('#fullscreen').click()
+ await p.waitForFunction(()=>document.fullscreenElement===null)
+ await p.reload()
+ await wait('aim')
  if(!touch)await cdp.send('Emulation.setTouchEmulationEnabled',{enabled:true})
  await aim(-34,66,true,true)
  if(!touch)await cdp.send('Emulation.setTouchEmulationEnabled',{enabled:false})
@@ -35,6 +55,7 @@ const assert=require('node:assert/strict')
  assert.equal((await state()).power,58)
  if(touch){
    await p.setViewportSize({width:390,height:844})
+   await fullPull()
    await aim(-30,60,true,false)
    await aim(-30,60,true,true)
    await aim(-15,68)

@@ -55,12 +55,18 @@ function setAim(a,p){
 function stars(mask){
   $('#score').innerHTML=[1,2,4].map(bit=>`<svg viewBox="0 0 24 24"><path stroke="currentColor" stroke-width="1.4" fill="${mask&bit?'currentColor':'none'}" d="M12 2 15 9 22 9.5 16.7 14.5 18.3 22 12 18 5.7 22 7.3 14.5 2 9.5 9 9Z"/></svg>`).join('')
 }
+let handleRoom
 function resize(){
-  const scale=$('section').getBoundingClientRect().width/1600*Math.min(2,devicePixelRatio)
+  const {left,width}=$('section').getBoundingClientRect()
+  handleRoom=188+left*1600/width
+  const scale=width/1600*Math.min(2,devicePixelRatio)
   for(const canvas of document.querySelectorAll('canvas')){
-    canvas.width=Math.round(1600*scale)
+    const pad=canvas===c.canvas?120:0
+    canvas.style.left=-pad/16+'%'
+    canvas.style.width=100+pad/16+'%'
+    canvas.width=Math.round((1600+pad)*scale)
     canvas.height=Math.round(900*scale)
-    canvas.getContext('2d').setTransform(scale,0,0,scale,0,0)
+    canvas.getContext('2d').setTransform(scale,0,0,scale,pad*scale,0)
   }
   sky($('#sky').getContext('2d'),level)
   if(aiming())setAim(angle,power)
@@ -145,11 +151,40 @@ function key(k){
 }
 $('#retry').onclick=retry
 $('#fire').onclick=fire
+const full=$('#fullscreen')
+function syncScreen(){
+  const active=!!(document.fullscreenElement||document.webkitFullscreenElement)
+  full.title=active?'Выйти из полноэкранного режима':'На весь экран'
+  full.setAttribute('aria-label',full.title)
+  full.querySelector('path').setAttribute('d',active
+    ? 'M9 3V9H3 M21 9H15V3 M15 21V15H21 M3 15H9V21'
+    : 'M3 9V3H9 M15 3H21V9 M21 15V21H15 M9 21H3V15')
+}
+full.hidden=!(document.fullscreenEnabled||document.webkitFullscreenEnabled)
+full.onclick=async()=>{
+  const root=document.documentElement
+  try{
+    if(document.fullscreenElement||document.webkitFullscreenElement){
+      await (document.exitFullscreen||document.webkitExitFullscreen).call(document)
+    }else{
+      await (root.requestFullscreen||root.webkitRequestFullscreen).call(root)
+    }
+  }catch{
+    if(aiming()){
+      hint.textContent='Полноэкранный режим недоступен'
+      setTimeout(()=>{if(aiming())hint.textContent=''},2400)
+    }
+  }
+}
+document.addEventListener('fullscreenchange',syncScreen)
+document.addEventListener('webkitfullscreenchange',syncScreen)
+syncScreen()
 for(const b of document.querySelectorAll('[data-key]'))b.onclick=()=>key(b.dataset.key)
 dialog.oncancel=e=>e.preventDefault()
 onkeydown=e=>{
   if(e.ctrlKey||e.altKey||e.metaKey||!['Space','KeyR','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code))return
 
+  if(e.target===full&&e.code==='Space')return
   if(dialog.open&&e.code!=='KeyR')return
   e.preventDefault()
   key(e.code)
@@ -214,7 +249,7 @@ function handle(t){
   const dx=-Math.cos(angle),dy=-Math.sin(angle)
   let length=power*3
   if(intro)length*=.8-.2*Math.cos((t-started)*.005)
-  if(dx<0)length=Math.min(length,-188/dx)
+  if(dx<0)length=Math.min(length,-handleRoom/dx)
   if(length<9)return
   if(dy>0)length=Math.min(length,248/dy)
   const x=200+dx*length,y=640+dy*length
@@ -242,7 +277,7 @@ function frame(t){
     acc+=elapsed/1000
     while(acc>=dt&&phase==='flight'){acc-=dt;tick(t)}
   }else if(['out','collision','timeout'].includes(phase)&&t-missTime>=500)reset()
-  c.clearRect(0,0,1600,900)
+  c.clearRect(-120,0,1720,900)
   if(visible()){path(forecast,false);handle(t)}
   if(shot)path(trail,true)
   objects(c,level,shot?.mask||0,t)
