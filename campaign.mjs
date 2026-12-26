@@ -172,6 +172,45 @@ export function drawField(c,level,tick,t,chapter){
     c.restore()
   })
 }
+export function drawImpact(c,level,offset,{x,y,r,index,ticks,contact}){
+  const [a,b]=bodies(level,offset)[index]
+  const [u,v]=contact
+  const size=Math.max(16,11*Math.min(2,devicePixelRatio)/c.getTransform().a)
+  c.save()
+  if(Math.hypot(x-a,y-b)>r*.4){
+    c.beginPath()
+    c.moveTo(a,b)
+    for(let i=4;i<ticks;i+=4){
+      const [px,py]=bodies(level,offset+i)[index]
+      c.lineTo(px,py)
+    }
+    c.lineTo(x,y)
+    c.strokeStyle='#ffab9399'
+    c.lineWidth=2
+    c.stroke()
+  }
+  circle(c,x,y,r,'#ff836328')
+  c.setLineDash([6,5])
+  circle(c,x,y,r,'#ffad94',2)
+  c.setLineDash([])
+  glow(c,u,v,26,'#ff5738')
+  circle(c,u,v,7,'#210c16')
+  circle(c,u,v,6,'#ffd3b9',3)
+  const label='+'+(ticks/120).toFixed(2).replace('.',',')+' с'
+  c.font='500 '+size+'px "Segoe UI",sans-serif'
+  c.textAlign='center'
+  c.textBaseline='middle'
+  const half=c.measureText(label).width/2
+  const inside=r>half+size*.65
+  const side=x>1350||u>x?-1:1
+  const tx=inside?x:x+side*(r+half+size*.55)
+  c.lineWidth=5
+  c.strokeStyle='#030611'
+  c.strokeText(label,tx,y)
+  c.fillStyle='#ffb69e'
+  c.fillText(label,tx,y)
+  c.restore()
+}
 export function burst(c,e,t){
   const u=(t-e.start)/e.duration
   if(u>=1)return false

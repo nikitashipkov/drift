@@ -2,7 +2,7 @@ import {observatory} from './observatory.mjs'
 import {feedback,soundtrack,silence,scoreFlight} from './feedback.mjs'
 import {createFinale} from './finale.mjs'
 import {launch,advance,dt,bodies} from './physics.mjs'
-import {chapters,drawMap,drawField,burst,belt} from './campaign.mjs'
+import {chapters,drawMap,drawField,burst,belt,drawImpact} from './campaign.mjs'
 import {levels} from './levels.mjs'
 import {sky,objects,threadLayer,circle,glow} from './art.mjs'
 
@@ -14,7 +14,7 @@ const worker=new Worker('./fan.mjs',{type:'module'})
 let index=0,level,phase,angle,power,drag,shot,forecast,trail,acc=0,last=0
 let activeIndex,version=0,busy=false,pending,refine,slow=false,frames=0,total=0
 let intro=true,started=performance.now(),missTime
-let rings,ghosts=[],skyTime=0,winTime,willWin
+let rings,ghosts=[],skyTime=0,winTime,willWin,impact
 const reduced=matchMedia('(prefers-reduced-motion: reduce)')
 const best=levels.map(()=>null)
 try{
@@ -73,6 +73,7 @@ function setAim(a,p){
   version++
   clearTimeout(refine)
   pending=null
+  impact=null
   if(!visible()){$('#fan').hidden=true;return}
   const s=launch(angle,power*5,offset)
   forecast=[[s.x,s.y]]
@@ -82,6 +83,10 @@ function setAim(a,p){
     forecast.push([s.x,s.y])
   }while(result==='flight')
   willWin=result==='win'
+  if(result==='collision'&&level.planets[s.hitIndex][7]){
+    const [x,y,r]=bodies(level,offset+s.ticks)[s.hitIndex]
+    impact={x,y,r,index:s.hitIndex,ticks:s.ticks,contact:[s.x,s.y]}
+  }
   request(slow?32:64)
   refine=setTimeout(()=>request((matchMedia('(pointer:coarse)').matches||innerWidth<960?256:1024)/(slow?2:1)),120)
 }
@@ -108,6 +113,7 @@ function stopIntro(){
   if(intro){intro=false;hint.textContent=''}
 }
 function reset(){
+  $('#retry').hidden=true
   timingId=null
   dialog.close()
   drag=null
@@ -179,6 +185,8 @@ function fire(){
   feedback('launch',power)
   timingId=null
   phase='flight'
+  $('#retry').hidden=false
+  $('#watch').hidden=true
   clearTimeout(refine)
   $('#fan').hidden=true
   $('#timing').hidden=true
@@ -201,7 +209,10 @@ function panel(title,subtitle,buttons){
     btn.onclick=action
     $('#actions').append(btn)
   }
-  $('#actions').lastChild.className='primary'
+  if(phase!=='end'||buttons.length>10){
+    $('#actions').lastChild.className='primary'
+    $('#actions').lastChild.autofocus=true
+  }
   dialog.showModal()
 }
 const cinema=$('#cinema')
@@ -240,7 +251,7 @@ function finish(){
   if(first+10<levels.length)buttons.push(['Следующая глава',()=>openLevel(first+10)])
   const campaignScore=best.reduce((sum,n)=>sum+(n??0),0)
   $('#reward').textContent=best.every(n=>n!==null)?'Обсерватория · Genesis ✦':'Обсерватория'
-  panel(score()===maximum?'Сверхновая':'Первый свет',chapters[first/10][0]+' · '+score()+' / '+maximum+' ★ · Всего '+campaignScore+' / '+levels.length*3+' ★',buttons)
+  panel(score()===maximum?'Сверхновая':'Первый свет',chapters[first/10][0]+' · '+score()+' / '+maximum+' ★\nВсего '+campaignScore+' / '+levels.length*3+' ★',buttons)
 }
 function flash([x,y],color,t,radius=80,duration=540){
   effects.push({x,y,color,start:t,radius,duration})
@@ -260,6 +271,7 @@ function tick(t){
     feedback('star',shot.mask.toString(2).split('1').length-1)
   }
   if(result==='flight')return
+  $('#retry').hidden=true
   feedback(result)
   phase=result
   if(result==='win'){
@@ -293,8 +305,11 @@ function tick(t){
     hint.textContent={out:'За пределами поля',collision:'Столкновение',timeout:'Время вышло'}[result]
   }
 }
+$('#retry').onclick=retry
+$('#dismiss').onclick=reset
 function retry(){
   stopIntro()
+  if(phase==='flight')silence()
   if(phase!=='end'&&!['out','timeout','collision'].includes(phase))reset()
 }
 function key(k){
@@ -308,7 +323,7 @@ function key(k){
 const settings=$('#settings')
 function mapPage(i){
   page=(i+chapters.length)%chapters.length
-  drawMap(page,index,best,levels,n=>{settings.close();openLevel(n)})
+  drawMap(page,index,best,levels,n=>{closeMenu();openLevel(n)})
 }
 $('#previousChapter').onclick=()=>mapPage(page-1)
 $('#nextChapter').onclick=()=>mapPage(page+1)
@@ -333,8 +348,13 @@ function explore(){
 }
 $('#reward').onclick=$('#explore').onclick=explore
 $('#menu').onclick=showMenu
-$('#close').onclick=()=>settings.close()
-settings.onclose=()=>{last=0;$('#menu').blur()}
+function closeMenu(){
+  settings.close()
+  $('#menu').blur()
+  last=0
+}
+$('#close').onclick=closeMenu
+settings.oncancel=e=>{e.preventDefault();closeMenu()}
 const full=$('#fullscreen')
 function syncScreen(){
   const active=!!(document.fullscreenElement||document.webkitFullscreenElement)
@@ -363,7 +383,7 @@ full.onclick=async()=>{
 document.addEventListener('fullscreenchange',syncScreen)
 document.addEventListener('webkitfullscreenchange',syncScreen)
 syncScreen()
-dialog.oncancel=e=>e.preventDefault()
+dialog.oncancel=e=>{e.preventDefault();reset()}
 onkeydown=e=>{
   if(settings.open||!$('#observatory').hidden)return
   if(e.code==='Escape'&&!dialog.open&&phase!=='finale'&&!document.fullscreenElement){
@@ -514,6 +534,7 @@ function frame(t){
     c.restore()
   }
   if(visible()){path(forecast,false);handle(t)}
+  if(visible()&&impact)drawImpact(c,level,offset,impact)
   if(shot)path(trail,true)
   objects(c,level,shot?.mask||0,t)
   effects=effects.filter(e=>burst(c,e,t))
@@ -546,6 +567,6 @@ function frame(t){
   circle(c,x,y,5,'white')
   if(phase==='collision')glow(c,x,y,60*(1-(t-missTime)/500),'#fff4ce')
 }
-if(debug)window.inspectDrift=()=>({phase,forecast,trail,shot,index,best,angle,power,offset,ghosts})
+if(debug)window.inspectDrift=()=>({phase,forecast,trail,shot,index,best,angle,power,offset,ghosts,impact:visible()?impact:null})
 openLevel(Math.max(0,best.indexOf(null)))
 requestAnimationFrame(frame)

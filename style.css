@@ -73,7 +73,23 @@ section{top:40%}footer{top:65%;bottom:auto}aside{display:block;top:88%;font-size
 @media(max-width:480px){
   small{letter-spacing:.23em}
 }
-#watch{position:absolute;bottom:max(3%,env(safe-area-inset-bottom));right:max(3%,env(safe-area-inset-right));z-index:2}
+#watch,#retry{position:absolute;bottom:max(3%,env(safe-area-inset-bottom));right:max(3%,env(safe-area-inset-right));z-index:2}
+#retry:not([hidden]){display:flex;align-items:center;gap:8px;color:var(--accent);font-size:13px;border-color:color-mix(in srgb,var(--accent) 35%,transparent)}
+#retry svg{width:18px}
+#result{touch-action:pan-y;max-height:96dvh}
+#result h2{padding:0 31px;letter-spacing:.1em;font-size:clamp(17px,4vw,24px)}
+#dismiss{position:absolute;top:3px;right:3px;padding:0;background:transparent;border:0;color:#b5cbe4;font-size:22px}
+#result p{letter-spacing:.06em;font-size:clamp(13px,3vw,16px);line-height:1.55;white-space:pre-line}
+.summary #actions .primary{grid-column:1/-1}
+.summary .extras{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-top:8px}
+#result .extras button{margin:0;padding:0 6px}
+@media(orientation:portrait){
+ #retry:not([hidden]){bottom:auto;top:73%;left:50%;right:auto;translate:-50% 0;white-space:nowrap}
+}
+@media(orientation:landscape) and (max-width:670px){
+ footer{justify-content:flex-start}
+ #retry:not([hidden]){font-size:12px}
+}
 #replay{margin-top:16px;color:#7feaff}
 #cinema{position:fixed;inset:0;z-index:3;--light:#89eaff}
 #cinema.gold{--light:#ffd288}
@@ -190,6 +206,7 @@ section{top:40%}footer{top:65%;bottom:auto}aside{display:block;top:88%;font-size
 #settings #choices button[aria-current]{background:var(--accent);color:#00101c;outline:1px solid var(--accent);outline-offset:4px}
 #choices span{position:absolute;top:calc(100% + 6px);white-space:nowrap;color:#c0cfea;font-size:clamp(10px,1.3vw,13px);text-shadow:0 0 5px #000}
 #choices .won span{color:#ffcf61;letter-spacing:.1em}
+#choices button:nth-of-type(5) span{background:#071120;border-radius:4px;padding:0 2px}
 #mapHint{text-align:center;color:#b9c9df;font-size:13px;line-height:1.45}
 #timing:not([hidden]){display:flex;position:absolute;bottom:max(9%,calc(50px + max(3%,env(safe-area-inset-bottom))));right:max(3%,env(safe-area-inset-right));align-items:center;gap:10px;font-size:14px;color:var(--accent)}
 #delay{touch-action:none;width:clamp(115px,16vw,250px);height:44px;accent-color:var(--accent)}
@@ -211,7 +228,7 @@ section{top:40%}footer{top:65%;bottom:auto}aside{display:block;top:88%;font-size
 @media(max-height:500px) and (orientation:landscape){
  #settings{padding:8px 14px}
  #settings .menuBar{margin:0}
- #settings .chapterNav{margin:-44px 140px 0 175px;gap:8px}
+ #settings .chapterNav{margin:-44px 145px 0;gap:8px}
  #mapTitle{font-size:12px;letter-spacing:.1em}
  #mapHint{font-size:11px}
  #settings #choices{height:clamp(174px,50vh,220px);margin:5px 0 14px}
@@ -221,4 +238,28 @@ section{top:40%}footer{top:65%;bottom:auto}aside{display:block;top:88%;font-size
  #timing:not([hidden]){bottom:0;gap:4px;font-size:12px}
  #timing:not([hidden])~#watch{bottom:13%}
  .summary #actions button:last-child:nth-child(11){grid-column:1/-1}
+}
+@media(orientation:landscape) and (max-height:500px){
+ #settings .menuBar h2{font-size:13px;letter-spacing:.08em}
+ #progress{font-size:12px;letter-spacing:0;margin-right:2px}
+ .obsBottom{flex-direction:row;gap:4px}
+ .sceneNav{gap:3px}
+ #scene{width:clamp(113px,19vw,145px);font-size:14px;letter-spacing:.03em}
+ #gravity{width:13vw}
+ #obsHint{font-size:10px}
+}
+@media(orientation:landscape) and (max-width:640px) and (max-height:500px){
+ #settings .chapterNav{margin:-44px 112px 0;gap:4px}
+ #settings .menuBar h2{font-size:11px}
+ #mapTitle,#chapterScore{font-size:11px;letter-spacing:0}
+ #force{display:none}
+ .obsControls{gap:2px}
+ #gravity{width:11vw}
+}
+@media(max-height:350px) and (orientation:landscape){
+ #settings #choices{height:154px;margin:0 0 16px}
+ #settings{padding:4px 10px}
+ #mapHint{font-size:10px}
+ #result.summary{padding:6px 12px}
+ #result.summary p{margin:3px;font-size:12px}
 }

@@ -51,7 +51,13 @@ export function advance(s,level){
     s.x+=u-x;s.y+=v-y
     s.jumps++
   }
-  for(const p of bodies(level,t+1)) if(hit(p,p[2])) return 'collision'
+  const next=bodies(level,t+1)
+  for(let i=0;i<next.length;i++){
+    if(hit(next[i],next[i][2])){
+      s.hitIndex=i
+      return 'collision'
+    }
+  }
   if(s.x<0||s.x>1600||s.y<0||s.y>900)return 'out'
   for(let i=0;i<level.stars.length;i++) if(hit(level.stars[i],16))s.mask|=1<<i
   if(hit(level.goal,28)) return 'win'

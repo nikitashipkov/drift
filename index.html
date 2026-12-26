@@ -23,12 +23,19 @@
 </footer>
 <aside>Для удобства поверни телефон</aside>
 <button id="watch" hidden>Финал</button>
+<button id="retry" hidden title="Вернуться к прицелу (R)" aria-keyshortcuts="R">
+<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4v6h6M3.5 10a9 9 0 1 1 2 8"/></svg>
+Начать заново</button>
 </main>
 <div id="cinema" hidden>
 <canvas></canvas>
 <div id="credits"><div id="brand">DRIFT</div><strong></strong></div>
 </div>
-<dialog><h2></h2><p></p><div id="actions"></div><button id="reward" class="unlock" hidden>Обсерватория</button><button id="replay" hidden>Посмотреть финал</button></dialog>
+<dialog id="result" aria-labelledby="resultTitle">
+<h2 id="resultTitle"></h2><button id="dismiss" aria-label="Вернуться к прицелу">×</button>
+<p></p><div id="actions"></div>
+<div class="extras"><button id="reward" class="unlock" hidden>Обсерватория</button><button id="replay" hidden>Посмотреть финал</button></div>
+</dialog>
 <dialog id="settings" aria-labelledby="menuTitle">
 <div class="menuBar"><h2 id="menuTitle">Звёздная карта</h2><output id="progress"></output><button id="close" aria-label="Закрыть меню">×</button></div>
 <div class="chapterNav"><button id="previousChapter" aria-label="Предыдущая глава">‹</button><strong id="mapTitle"></strong><output id="chapterScore"></output><button id="nextChapter" aria-label="Следующая глава">›</button></div>
